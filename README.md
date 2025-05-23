@@ -1,110 +1,111 @@
 # MediaStack Project (Docker)  
 
-Welcome to the MediaStack project! MediaStack is your ultimate solution for managing and streaming media collections with applications like Jellyfin and Plex. Using Docker, MediaStack containerises these media servers alongside *ARR applications (Radarr, Sonarr, Lidarr, etc.) for seamless media automation and management.  
-
-You will be able to connect to the Docker MediaStack from the Internet using SWAG, which handles reverse proxy and web server tasks, ensuring secure and efficient traffic management. Authelia provides robust authentication to protect your remote access, and Heimdall serves as a convenient portal for accessing all your Docker applications in one place. Additionally, MediaStack leverages Cloudflare DNS and reverse proxy services, ensuring that remote access to your media is both secure and reliable. This setup provides two-factor authentication (2FA) using DUO Security Push Notifications (Cisco Systems), ensuring that users must verify their identities before gaining access, so you know you can remotely share your Docker applications, with the confidence that your collections are protected.  
-
-MediaStack combines security, flexibility, and ease of use, making it the perfect choice for users who want comprehensive control over their media libraries. Whether you're streaming the latest movie, automating TV show downloads, or organising your music collection, MediaStack has you covered. Join the MediaStack community and elevate your media management experience.  
-
-Full deployment and configuration guide is located at: [MediaStack.Guide](https://MediaStack.Guide)  
-
-Discusson and assistance can be sort at: [MediaStack on Reddit](https://www.reddit.com/r/MediaStack/)  
-
-> NOTE: Docker, and your MediaStack, can be installed on Windows, Linux, MacOS, and even NAS appliances such as Synology. All of the steps to configure Docker for your Operating System environment, are located on the main MediaStack.Guide website.  
-
-> NOTE: MediaStack comes packed with both **Jellyfin** and **Plex** media players, so you have more options to choose from. However, you really only need one media player, so you can either disable or uninstall the media player you do not wish to keep.  
- 
-</br>
-
-## TL;DR  
-
- - Head to "**mediastack**" repository at [https://github.com/geekau/mediastack](https://github.com/geekau/mediastack)  
-
- - Download the full "**mediastack**" repository to your computer by selecting "**Code**" --> "**Download Zip**"  
-
- - Extract the downloaded zip file on your computer, then go to the directory which suits your deployment method  
-
- - Update settings in **`docker-compose.env`** to suit your VPN account, local networking, and location of Docker Configuration Files / Media Storage  
-
- - Deploy all Docker containers - If deploying containers individually, the Gluetun VPN container must be deployed first  
-
- - Update and import the "**MediaStack.Guide Applications**" bookmarks file into your web browser to easily access each application's WebUI portal  
-
-
-<center>
-
-[![MediaStack - A Detailed Installation Walkthru (Ubuntu Linux)](https://i.ytimg.com/vi/zz2XjrurgXI/hq720.jpg)](https://youtu.be/zz2XjrurgXI "MediaStack - A Detailed Installation Walkthru (Ubuntu Linux)")
-
-</center>
-
-</br>
-
-## What Is Docker And How Do I Use It
-
-Docker is an open-source platform designed to automate the deployment, scaling, and management of applications using containerisation. Containers are lightweight, standalone, and executable software packages that include everything needed to run a piece of software, including the code, runtime, libraries, and system dependencies. Unlike traditional virtual machines, containers share the host computer's kernel, making them more efficient and faster to start up. This ensures that applications run consistently across different environments.
-
-One of the key benefits of Docker is its cross-platform compatibility. Docker containers can run on any system that supports Docker, including various Linux distributions, Windows, and macOS. This MediaStack Project benefits the cross-platform architecture, as it can be deployed by more users, on more computers with different Operating Systems, which means MediaStack Project will work exactly the same, on many different computer systems.
-
-Here is a great introduction to Docker video, for those who are new to containerisation.
-
-<center>
-
-[![Docker Crash Course for Absolute Beginners](https://i.ytimg.com/vi/pg19Z8LL06w/hqdefault.jpg)](https://youtu.be/pg19Z8LL06w-Y?t=0s "Docker Crash Course for Absolute Beginners")
-
-</center>
-
-</br>
+See you on [Reddit for MediaStack](https://www.reddit.com/r/MediaStack/)  
 
 ## What Applications Are Provided In MediaStack  
 
-The Docker applications located in the different directories are all extactly the same, however they differ on which Docker containers are secured via VPN for Internet traffic, and whether the MediaStack applications are deployed individually (**Multiple YAML files**), or collectively as a group (**Single YAML file**).  
+Welcome to the MediaStack project! MediaStack is your ultimate solution for managing and streaming media collections with applications like Jellyfin and Plex. Using Docker, MediaStack containerises these media servers alongside *ARR applications (Radarr, Sonarr, Lidarr, etc.) for seamless media automation and management.  
 
-List of Docker applications used in MediaStack:
+List of Docker applications configured in the MediaStack `docker-compose.yaml` file:  
 
 </br>
 
 <center>
 
-| <center>Docker Application</center> | <center>Application Role</center> |  
+| <center> Docker Application </center> | <center> Application Role </center> |  
 |--------------------|------------------|  
-| [Authelia](https://www.authelia.com) | Authelia provides robust authentication and access control for securing applications |  
-| [Bazarr](https://www.bazarr.media) | Bazarr automates the downloading of subtitles for Movies and TV Shows |  
-| [DDNS-Updater](https://github.com/qdm12/ddns-updater) | DDNS-Updater automatically updates dynamic DNS records when your home Internet changes IP address |  
-| [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) | Flaresolverr bypasses Cloudflare protection, allowing automated access to websites for scripts and bots |  
-| [Gluetun](https://github.com/qdm12/gluetun) | Gluetun routes network traffic through a VPN, ensuring privacy and security for Docker containers |  
-| [Heimdall](https://heimdall.site) | Heimdall provides a dashboard to easily access and organise web applications and services |  
-| [Homepage](https://gethomepage.dev/) | Homepage is an alternate to Heimdall, providing a similar dashboard to easily access and organise web applications and services |  
-| [Jellyfin](https://jellyfin.org) | Jellyfin is a media server that organises, streams, and manages multimedia content for users |  
-| [Jellyseerr](https://github.com/Fallenbagel/jellyseerr) | Jellyseerr is a request management tool for Jellyfin, enabling users to request and manage media content |  
-| [Lidarr](https://lidarr.audio) | Lidarr is a Library Manager, automating the management and meta data for your music media files |  
-| [Mylar3](https://github.com/mylar3/mylar3) | Mylar3 is a Library Manager, automating the management and meta data for your comic media files |  
-| [Plex](https://www.plex.tv) | Plex is a media server that organises, streams, and manages multimedia content across devices |  
-| [Portainer](https://www.portainer.io) | Portainer provides a graphical interface for managing Docker environments, simplifying container deployment and monitoring |  
-| [Prowlarr](https://prowlarr.com) | Prowlarr manages and integrates indexers for various media download applications, automating search and download processes |  
-| [qBittorrent](https://www.qbittorrent.org) | qBittorrent is a peer-to-peer file sharing application that facilitates downloading and uploading torrents |  
-| [Radarr](https://radarr.video) | Radarr is a Library Manager, automating the management and meta data for your Movie media files |  
-| [Readarr](https://readarr.com) | is a Library Manager, automating the management and meta data for your eBooks and Comic media files |  
-| [SABnzbd](https://sabnzbd.org) | SABnzbd is a Usenet newsreader that automates the downloading of binary files from Usenet |  
-| [Sonarr](https://sonarr.tv) | Sonarr is a Library Manager, automating the management and meta data for your TV Shows (series) media files |  
-| [SWAG](https://github.com/linuxserver/docker-swag) | SWAG (Secure Web Application Gateway) provides reverse proxy and web server functionalities with built-in security features |  
-| [Tdarr](https://tdarr.io) | Tdarr automates the transcoding and management of media files to optimise storage and playback compatibility |  
+| [Authentik](https://docs.goauthentik.io/docs/install-config/install/docker-compose) | Authentik is an open-source identity provider for SSO, MFA, and access control |  
+| [Bazarr](https://docs.linuxserver.io/images/docker-bazarr) | Bazarr automates the downloading of subtitles for Movies and TV Shows |  
+| [CrowdSec](https://docs.crowdsec.net/u/getting_started/installation/docker/) | CrowdSec is an open-source, collaborative intrusion prevention system that detects and blocks malicious IPs |  
+| [DDNS-Updater](https://hub.docker.com/r/qmcgaw/ddns-updater) | DDNS-Updater automatically updates dynamic DNS records when your home Internet changes IP address |  
+| [Filebot](https://www.filebot.net/) | FileBot is a tool for renaming and organising media files using online metadata sources |  
+| [Flaresolverr](https://github.com/FlareSolverr/FlareSolverr) | Flaresolverr bypasses Cloudflare protection, allowing automated access to websites for scripts and bots |  
+| [Gluetun](https://github.com/qdm12/gluetun-wiki) | Gluetun routes network traffic through a VPN, ensuring privacy and security for Docker containers |  
+| [Grafana](http://docs.grafana.org/installation/docker/) | Grafana is an open-source analytics platform for visualising metrics, logs, and time-series data |  
+| [Guacamole](https://hub.docker.com/r/guacamole/guacamole) | Guacamole is a clientless remote desktop gateway supporting RDP, VNC, and SSH through a web browser |  
+| [Headplane](https://github.com/tale/headplane) | Headplane is a web-based user interface for managing Headscale, the self-hosted alternative to Tailscale |  
+| [Headscale](https://headscale.net/stable/) | Headscale is an open-source, self-hosted alternative to Tailscale's control server for managing WireGuard-based VPNs |  
+| [Heimdall](https://docs.linuxserver.io/images/docker-heimdall) | Heimdall provides a dashboard to easily access and organise web applications and services |  
+| [Homarr](https://homarr.dev/docs/getting-started/after-the-installation) | Homarr is a self-hosted, customisable dashboard for managing and monitoring your server applications |  
+| [Homepage](https://gethomepage.dev/latest/configs/) | Homepage is an alternate to Heimdall, providing a similar dashboard to easily access and organise web applications and services |  
+| [Huntarr](https://github.com/plexguide/Huntarr.io) | Huntarr is an open-source tool that automates finding missing and upgrading media in *ARR libraries |  
+| [Jellyfin](https://jellyfin.org/docs/general/administration/installing#docker) | Jellyfin is a media server that organises, streams, and manages multimedia content for users |  
+| [Jellyseerr](https://hub.docker.com/r/fallenbagel/jellyseerr) | Jellyseerr is a request management tool for Jellyfin, enabling users to request and manage media content |  
+| [Lidarr](https://docs.linuxserver.io/images/docker-lidarr) | Lidarr is a Library Manager, automating the management and meta data for your music media files |  
+| [Mylar](https://github.com/mylar3/mylar3/wiki) | Mylar3 is a Library Manager, automating the management and meta data for your comic media files |  
+| [Plex](https://hub.docker.com/r/linuxserver/plex) | Plex is a media server that organises, streams, and manages multimedia content across devices |  
+| [Portainer](https://docs.portainer.io/start/install/server/docker) | Portainer provides a graphical interface for managing Docker environments, simplifying container deployment and monitoring |  
+| [Postgresql](https://hub.docker.com/_/postgres) | PostgreSQL is a powerful, open-source relational database system known for reliability and advanced features |  
+| [Prometheus](https://prometheus.io/docs/introduction/overview/) | Prometheus is an open-source monitoring system that collects and queries metrics using a time-series database |  
+| [Prowlarr](https://docs.linuxserver.io/images/docker-prowlarr) | Prowlarr manages and integrates indexers for various media download applications, automating search and download processes |  
+| [qBittorrent](https://docs.linuxserver.io/images/docker-qbittorrent) | qBittorrent is a peer-to-peer file sharing application that facilitates downloading and uploading torrents |  
+| [Radarr](https://docs.linuxserver.io/images/docker-radarr) | Radarr is a Library Manager, automating the management and meta data for your Movie media files |  
+| [Readarr](https://docs.linuxserver.io/images/docker-readarr) | is a Library Manager, automating the management and meta data for your eBooks and Comic media files |  
+| [SABnzbd](https://docs.linuxserver.io/images/docker-sabnzbd) | SABnzbd is a Usenet newsreader that automates the downloading of binary files from Usenet |  
+| [Sonarr](https://docs.linuxserver.io/images/docker-sonarr) | Sonarr is a Library Manager, automating the management and meta data for your TV Shows (series) media files |  
+| [Tailscale](https://tailscale.com/) | Tailscale is a secure, peer-to-peer VPN that simplifies network access using WireGuard technology |  
+| [Tdarr](https://docs.tdarr.io/docs/installation/docker/run-compose/) | Tdarr automates the transcoding and management of media files to optimise storage and playback compatibility |  
+| [Traefik](https://doc.traefik.io/traefik/) | Traefik is a modern reverse proxy and load balancer for microservices and containerised applications with full TLS v1.2 & v1.3 support |  
+| [Traefik-Certs-Dumper](https://hub.docker.com/r/ldez/traefik-certs-dumper) | Traefik Certs Dumper extracts TLS certificates and private keys from Traefik and converts for use by other services |  
 | [Unpackerr](https://github.com/davidnewhall/unpackerr) | Unpackerr extracts and moves downloaded media files to their appropriate directories for organisation and access |  
-| [Whisparr](https://github.com/whisparr/whisparr) | Whisparr is a Library Manager, automating the management and meta data for your Adult media files |  
+| [Valkey](https://hub.docker.com/r/valkey/valkey) | Valkey is an open-source, high-performance, in-memory key-value datastore, serving as a drop-in replacement for Redis |  
+| [Whisparr](https://wiki.servarr.com/whisparr) | Whisparr is a Library Manager, automating the management and meta data for your Adult media files |  
 
-</center>
 </br></br>
 
-## Which Docker Configurations Should I Use  
+| <center>Ubuntu Linux Install - Docker Compose Build</center> | <center>Windows 11 Install - Docker with WSL and Ubuntu</center> |  
+|----------------------------------------|----------------------------------------|  
+| [![MediaStack - A Detailed Installation Walkthru (Ubuntu Linux)](https://i.ytimg.com/vi/zz2XjrurgXI/hq720.jpg)](https://youtu.be/zz2XjrurgXI "MediaStack - A Detailed Installation Walkthru (Ubuntu Linux)") | [![MediaStack - Ultimate Guide on Windows 11 Docker with WSL and Ubuntu](https://i.ytimg.com/vi/N--e1O5SqPw/hq720.jpg)](https://youtu.be/N--e1O5SqPw "MediaStack - Ultimate Guide on Windows 11 Docker with WSL and Ubuntu") |  
 
-The Docker applications located in the different directories are all extactly the same, however they differ on which Docker containers are secured via VPN for Internet traffic, and whether the MediaStack applications are deployed individually (**Multiple YAML files**), or collectively as a group (**Single YAML file**).  
+</br>
 
-If you are deploying the YAML files one at a time (multiple deployment), **you MUST deploy the Gluetun Docker container first**, as it sets up the "**mediastack**" network service for all other Docker containers to join.  
+</center>
 
-You can swap between the different YAML deployment types as / whenever you need, however you will need to ensure any configuration settings made in the **`docker-compose.env`** file, are copied into the new deployment folder.  
+</br></br>
 
-</br></br>  
+MediaStack is your ultimate solution for managing and streaming media collections with applications like Jellyfin and Plex. Using Docker, MediaStack containerises these media servers alongside *ARR applications (Radarr, Sonarr, Lidarr, etc.) for seamless media automation and management.  
 
-## Full VPN Network Security  
+You will also be able to connect to your MediaStack instance security from the Internet using the following two methods:  
+
+- **Secure Reverse Proxy:** Traefik, Authentik, and CrowdSec provides a full reverse proxy solution with free Let's Encrypt digital certificates, including SSO / OAuth2 / OpenID / SAML / Radius / LDAP identity providers and MFA. Traefik Certs Dumper extracts the Let's Encrypt cetificates so you can install them on other systems.  
+
+- **Secure Tailscale VPN:** Headscale is an open source Tailscale Coordination Server, allowing remote Tailscale clients to connect to the Headscale and Tailscale applications, and accessing all of the containers over the VPN connection. Include Headplane to provide a WebUI portal to manage Headscale settings.  
+
+> **NOTE:** The Traefik reverse proxy configuration for incoming connections, has been configured with the strongest of the modern cipher suites, using only TLSv1.2 and TSLv1.3 as minimum protocols, and enforces strong security headers to provide your MediaStack with the strongest security / privacy when you connect from the Internet.  
+
+</br>
+
+## Internal Container Access (From Home)
+
+Edit the "**Import Bookmarks - MediaStackGuide Applications (Internal URLs).html**" file, and find / replace all of the **`localhost`** entries with the IP address running Docker in your home network.  
+
+Then import the Bookmarks into your web browser.  
+
+## External Container Access (From Internet)
+
+Edit the "**Import Bookmarks - MediaStackGuide Applications (External URLs).html**" file, and find / replace all of the **`YOUR_DOMAIN_NAME`** entries with your Internet domain name.  
+
+All of the Docker images / containers in the Docker Compose file, have already been labelled for Traefik, and they will be automatically detected and assigned the correct routing based on the incoming Internet URL, using your domain name.  
+
+Port forward your incoming connections on your home Internet gateway / router, to the IP Address of your computer running Docker, using Ports 80 and 443 - If these are taken, you can use alternate ports using the **REVERSE_PROXY_PORT_HTTP(S)** settings in the **.ENV** variable file.  
+
+## How Do I Use The MediaStack Repo  
+
+- **base-working-files:** Download all of these files into a single directory located on your Docker computer. Then download the `docker-compose.yaml` file located in one of the following configurations, into the same directory.  
+
+- **docker-compose.yaml:** Download one of the `docker-compose.yaml` configuration files:  
+
+  - **full-download-vpn:** The `docker-compose.yaml` file located in this directory is configured so all outgoing network connections / media downloads are protected with the Gluetun VPN Tunnel, to provide maximum privacy on your Internet connection. **This is the recommended configuration for new users**.  
+
+  - **mini-download-vpn:** The `docker-compose.yaml` file located in this directory is configured so only the SABnzbd (Usenet) and qBittorrent (Torrents) are protected with the Gluetun VPN Tunnel, to provide a moderate level of privacy just on your download activities.  
+
+  - **no-download-vpn:** The `docker-compose.yaml` file located in this directory does not have Gluetun, or any other form of VPN for outgoing Internet traffic; you will have limited no privacy on downloads.  
+
+You can now configure the `docker-compose.yaml`, `.env`, and other files downloaded from the **base-working-files** configuration directory.  
+
+</br>
+
+## What is: "Full Download VPN"
 
 This configuration set builds a fully encrypted VPN network architecture, and routes all network traffic from the Docker containers through the Gluetun container, where it is encrypted into a VPN, before it passes securely across the internet. This setup ensures that all data packets are encrypted, providing robust privacy and security. The primary benefit of this approach is the comprehensive protection of data, safeguarding against eavesdropping, and maintaining user privacy.  
 
@@ -128,9 +129,10 @@ graph TD
         Bazarr --- Gluetun
         Lidarr ---- Gluetun
         Tdarr --- Gluetun
-        SABnzbd ---- Gluetun
-        NIC[Docker Host</br>Network Bridge]
+        Huntarr ---- Gluetun
+        SABnzbd --- Gluetun
         qBittorrent ---- Gluetun
+        NIC[Docker Host</br>Network Bridge]
     end
     Gluetun ==>| Secure VPN | NIC
     NIC ==>| Secure VPN | Gateway[<center>Home</br>Gateway</center>]
@@ -149,24 +151,26 @@ graph TD
     style Plex        stroke:green,stroke-width:2px
     style qBittorrent stroke:green,stroke-width:2px
     style Jellyseerr  stroke:green,stroke-width:2px
+    style Huntarr     stroke:green,stroke-width:2px
     style SABnzbd     stroke:green,stroke-width:2px
     style Gluetun     stroke:green,stroke-width:2px
     style NIC         stroke:green,stroke-width:2px
     style Gateway     stroke:green,stroke-width:2px
     style VPN         stroke:green,stroke-width:2px
 ```
+
 </center>
-<br><br>
+</br></br>
 
-> NOTE: Many of the Docker applications are passing traffic through the Gluetun VPN container. When the Gluetun container stops, or if the VPN network connection is interrupted, then all network traffic for the other Docker applications, will also stop until the secure VPN connection is re-established.
+> NOTE: Many of the Docker applications are passing traffic through the Gluetun VPN container. When the Gluetun container stops, or if the VPN network connection is interrupted, then all network traffic for the other Docker applications, will also stop until Gluetun re-establishes the secure VPN connection.
 
-<br>
+</br>
 
-## Minimal VPN Network Security
+## What is: "Mini Download VPN"
 
-This configuration set builds a minimal encrypted VPN network, soley for the BitTorrent network traffic coming from qBittorrent, which routes network traffic through the Gluetun Docker container, where it is encrypted into a VPN before routing out to the Internet. All other Docker containers connect to the Docker bridge network (not Gluetun), and pass their network traffic directly out to the Internet though your Internet Service Provider. This approach ensures that only the BitTorrent data is encrypted, while other containers operate with unencrypted traffic flows. The advantage here is that it maintains higher network performance for most applications, avoiding the latency and bandwidth reductions associated with full encryption.  
+This configuration set builds a minimal encrypted VPN network, soley for the Torrent and Usenet downloads for the qBittorrent and SABnzbd Docker containers, which route all network traffic through the Gluetun Docker container, where it is encrypted into a VPN before routing out to the Internet. All other Docker containers connect to the Docker bridge network (not Gluetun), and pass their network traffic directly out to the Internet though your Internet Service Provider. This approach ensures that only the Torrent and Usenet downloaded data is encrypted, while other containers operate with unencrypted traffic flows. The advantage here is that it maintains higher network performance for most applications, avoiding potential latency and bandwidth reductions associated with full encryption.  
 
-However, this comes at the cost of leaving some network traffic potentially exposed to interception or monitoring. This setup is suitable for users who require high performance for certain applications but still want to protect specific, sensitive activities.  
+However, this comes at the cost of leaving some network traffic potentially exposed to interception or monitoring. This setup is suitable for users who require high performance for certain applications but still want to protect specific, sensitive download activities.  
 
 </br>
 <center>
@@ -186,9 +190,10 @@ graph TD
         Bazarr -.-> NIC
         Lidarr -..-> NIC
         Tdarr -.-> NIC
-        SABnzbd -..-> NIC
+        Huntarr -..-> NIC
+        SABnzbd === Gluetun
+        qBittorrent === Gluetun
         NIC[Docker Host</br>Network Bridge]
-        qBittorrent --- Gluetun
     end
     Gluetun ==>| Secure</br>VPN | NIC
     NIC -.->| Insecure</br>Data | Gateway[<center>Home</br>Gateway</center>]
@@ -209,7 +214,8 @@ graph TD
     style Plex        stroke:orange,stroke-width:2px
     style qBittorrent stroke:green,stroke-width:2px
     style Jellyseerr  stroke:orange,stroke-width:2px
-    style SABnzbd     stroke:orange,stroke-width:2px
+    style Huntarr     stroke:orange,stroke-width:2px
+    style SABnzbd     stroke:green,stroke-width:2px
     style Gluetun     stroke:green,stroke-width:2px
     style VPN         stroke:green,stroke-width:2px
     style NIC         stroke:blue,stroke-width:2px
@@ -218,152 +224,188 @@ graph TD
 ```
 
 </center>
-<br><br>
+</br>
 
-## Secure Remote Network Access  
+## What is: "No Download VPN"
 
-All of the Docker configurations are set up to allow you to remotely access your Docker applications while you're away from home. The network diagram illustrates a secure remote access architecture utilising a combination of Docker applications, SWAG (Secure Web Application Gateway), Authelia, Cloudflare DNS, and 2FA Push Notifications from DUO Security (Cisco Systems). This setup ensures that only authenticated and trusted users that you grant permissions to, can access the internal Docker-based services from the Internet.
-
-At the core of the network is the Docker infrastructure, operating on the subnet 172.28.10.0/24 (adjustable). Within this network, multiple applications are hosted in Docker containers. Once a remote user is successfully authenticated, they are granted access to Heimdall, which serves as a landing page portal provding users with easy access to the other Docker applications. To securely manage and route incoming connections, SWAG functions as both a reverse proxy and web server, and uses a valid SSL Digital Certificate to encrypt the remote HTTPS session. It intercepts requests from remote users and forwards them to the appropriate internal services.
-
-Cloudflare plays a crucial role in enhancing security. It acts as the initial point of contact for remote Internet users, offering a robust reverse proxy service that filters and manages traffic before it reaches SWAG. 2FA Push Notification from DUO Security (Cisco Systems) provides an additional layer of security by enforcing an additionaly layer of authentication and access policies.
-
-Authelia integrated with SWAG handles user authentication and authorisation, including 2FA Push Notifications with DUO Security (Cisco Systems), ensuring users must use more than just a password to protect their accounts and access to the MediaStand applications.
-
-By combining these technologies, the setup ensures a secure, scalable, and manageable remote access solution. The network protects against unauthorized access while providing legitimate users with seamless access to the necessary applications, thus balancing security with user convenience.
+The Gluetun VPN container has been removed from this network architecture / design, and the containers are all communicating directly to the Internet without any VPN for privacy.
 
 </br>
 <center>
 
 ``` mermaid
-graph
-
-    subgraph Internet[<center>Internet Zone</center>]
-        Remote[ Remote</br>Internet Users ]
-        Proxy{<center>Cloudflare</br>Proxy</center>}
-        DUO{<center>DUO Security</br>2FA</center>}
-    end
-
-    subgraph DockerNet[<center>Docker Networking</br>172.28.10.0/24</center>]
-        Authelia
-        SMTP[SMTP</br>Server]
-        SWAG
+graph TD
+    subgraph DockerNet[<center>Docker Networking - 172.28.10.0/24</center>]
+        Jellyfin -..-> NIC
+        Plex -.-> NIC
+        Jellyseerr -..-> NIC
+        Prowlarr -.-> NIC
+        Radarr -..-> NIC
+        Readarr -.-> NIC
+        Sonarr -..-> NIC
+        Mylar -.-> NIC
+        Whisparr -..-> NIC
+        Bazarr -.-> NIC
+        Lidarr -..-> NIC
+        Tdarr -.-> NIC
+        Huntarr -..-> NIC
+        SABnzbd -.-> NIC
+        qBittorrent -..-> NIC
         NIC[Docker Host</br>Network Bridge]
-        Homepage
-        Docker{Docker</br>Applications}
-        Apps{Internal Network</br>Access}
     end
-
-    Gateway[Home Gateway]
-    Remote <-.->   | Push</br>Notifications             | DUO
-    Authelia -.->  | Password</br>Resets                | SMTP
-    Homepage ==>   | Remote</br>Access                  | Docker
-    Homepage ==>   | Remote</br>Access                  | Apps
-    Gateway -.->   | Password</br>Resets                | Remote
-    Proxy ==>      | Remote Access</br>HTTPS to SWAG    | Gateway
-    Remote ==>     | Remote Access</br>HTTPS to SWAG    | Proxy
-    Gateway ==>    | Remote</br>Access                  | NIC
-    NIC ==>        | Remote</br>Access                  | SWAG
-    Authelia <-.-> | Auth                               | NIC
-    Authelia <-.-> | Auth                               | SWAG
-    NIC <-.->      | Auth                               | Gateway
-    Gateway <-.->  | Auth                               | DUO
-    SWAG ==>       | Authenticated Users                | Homepage
-    SMTP -.->      | Password</br>Resets                | NIC
-    NIC -.->       | Password</br>Resets                | Gateway
-
-    style Authelia stroke:green ,stroke-width:2px
-    style SWAG stroke:green     ,stroke-width:2px
-    style SMTP stroke:green     ,stroke-width:2px
-    style Homepage stroke:green ,stroke-width:2px
-    style Remote stroke:green   ,stroke-width:2px
-    style Gateway stroke:green  ,stroke-width:2px
-    style DUO stroke:green      ,stroke-width:2px
-    style Proxy stroke:green   ,stroke-width:2px
-    style Apps stroke:green     ,stroke-width:2px
-    style Docker stroke:green   ,stroke-width:2px
-    style NIC stroke:green      ,stroke-width:2px
-
-    linkStyle 0 stroke:#FFA500  ,stroke-width:2px
-    linkStyle 1 stroke:#0088FF  ,stroke-width:2px
-    linkStyle 4 stroke:#0088FF  ,stroke-width:2px
-    linkStyle 9 stroke:#FFA500  ,stroke-width:2px
-    linkStyle 10 stroke:#FFA500 ,stroke-width:2px
-    linkStyle 11 stroke:#FFA500 ,stroke-width:2px
-    linkStyle 12 stroke:#FFA500 ,stroke-width:2px
-    linkStyle 14 stroke:#0088FF ,stroke-width:2px
-    linkStyle 15 stroke:#0088FF ,stroke-width:2px
-```  
+    NIC -.->| Insecure</br>Data | Gateway[<center>Home</br>Gateway</center>]
+    Gateway -.->| Insecure</br>Data |Internet{<center>General</br>Internet</center>}
+    
+    style Bazarr      stroke:orange,stroke-width:2px
+    style Lidarr      stroke:orange,stroke-width:2px
+    style Mylar       stroke:orange,stroke-width:2px
+    style Prowlarr    stroke:orange,stroke-width:2px
+    style Radarr      stroke:orange,stroke-width:2px
+    style Readarr     stroke:orange,stroke-width:2px
+    style Sonarr      stroke:orange,stroke-width:2px
+    style Tdarr       stroke:orange,stroke-width:2px
+    style Whisparr    stroke:orange,stroke-width:2px
+    style Jellyfin    stroke:orange,stroke-width:2px
+    style Plex        stroke:orange,stroke-width:2px
+    style qBittorrent stroke:orange,stroke-width:2px
+    style Jellyseerr  stroke:orange,stroke-width:2px
+    style Huntarr     stroke:orange,stroke-width:2px
+    style SABnzbd     stroke:orange,stroke-width:2px
+    style NIC         stroke:orange,stroke-width:2px
+    style Gateway     stroke:orange,stroke-width:2px
+    style Internet    stroke:orange,stroke-width:2px
+```
 
 </center>
-<br><br>
+</br>
 
-## What If I Don't Want Remote Access  
+## What Do I Need To Configure
 
-All of the MediaStack Docker configurations deploy the Docker applications necessary to set up remote access into your home network, however, the remote access will only work if you configure the Docker environment with a valid domain name (DNS or DDNS), your Home Gateway is configured to port-forward network traffic into your home network, and you set up authentication with Authelia and DUO Security.  
+Follow the steps below to deploy your MediaStack quickly:  
 
-So, while all Docker configurations deploy the Remote Access applications, the Remote Access will not work unless you follow the additional instructions to set up the authentication and access requirements. Therefore, if you don't want remote access, you can still safely install all of the Docker YAML configurations currently how they are now, without automatically granting Remote Access to your home network.  
+- Download all of the files in the `base-working-file` GitHub folder, and **one** of the pre-configured `docker-compose.yaml` files into the same directory  
+- Update the `.env` file with all the configuration settings / values for your system needs  
+- Replace `example.com` with your Internet domain in the following files:  
+  - `headscale-config.yaml`  
+  - `headplane-config.yaml`  
+  - `traefik-dynamic.yaml`  
+  - `traefik-internal.yaml`  
+  - `traefik-static.yaml`  
+- Update `cookie_secret` variable in `headplane-config.yaml` using 32 random characters  
+- Update `restart.sh` script with your values for:  
+  - **`FOLDER_FOR_YAMLS`**=/docker &nbsp;  &nbsp;  &nbsp;  &nbsp;  &nbsp;  &nbsp;  &nbsp;  &nbsp; # <-- Folder where the yaml and .env files are located  
+- Enable execution of shell scripts with `sudo chmod 775 *sh`  
 
-</br>  
+Start your MediaStack with `./restart.sh`  
 
-## What If I Don't Want To Use the Gluetun VPN  
+> NOTE: The `restart.sh` script reads the variables in the `.env` environment file, then does most of the configuration / management for you - it will tell you if you have issues.  
 
-Gluetun is the preferred choice for VPN, as it can route as many of the Docker containers through the VPN, or none at all. But more importantly, when Gluetun or the VPN tunnel stops, then all network traffic stops going out to the Internet, until the VPN connection is re-established.  
+The Postgresql server still needs some minor configuration to complete the MediaStack deployment:  
 
-However, if you already have your own solution for VPN which you prefer to run, then it is recommended you use the **min-vpn_mulitple-yaml** configurations. This stack still has Gluetun VPN, but it only has the qBittorrent container using it, all other docker containers are just connecting directly to the "mediastack" docker bridge network.  
+- Set access permissions on Authentik Postgresql database with `./secure_authentik_database.sh` script  
+- Set up Guacamole Postgresql database and access permissions with `./create_guacamole_database.sh` script  
 
-The **`docker-compose.env`** file is exactly the same in all configuration directories, so you can just move it over to the **min-vpn_mulitple-yaml** directory and run the commands again.  
-
-Quickest way to set up without VPN, would be to:  
-
- - Deploy Gluetun container (as temporary step)  
- - Deploy qBittorent container  
- - Change qBittorrent to "mediastack" network  
- - Shutdown / remove the Gluetun container  
-
-These steps should get you running without VPN, we just need to run Gluetun first as it has the network stack in it, but the Gluetun container can be removed once the network is up:  
-
-```
-sudo docker compose --file docker-compose-gluetun.yaml     --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-qbittorrent.yaml --env-file docker-compose.env up -d
-sudo docker network connect mediastack qbittorrent
-sudo docker container stop gluetun
-sudo docker container rm gluetun
-
-... load remaining docker containers ...
-```
-
-Now all of your containers will be running unencrypted network traffic out of Docker, you will need to ensure you can route this traffic through your own VPN.  
-
-You can check the IP Address on your qBittorrent container, to validate whether it is using your own ISP' IP address, or your VPN's IP address with the following commands - the commands are the same, not all containers have curl or wget available, so these should cover all options.  
-
-```
-sudo docker exec -it gluetun /bin/sh -c "curl ifconfig.me"
-sudo docker exec -it gluetun /bin/sh -c "wget -qO- ifconfig.me"
-```
-
-Then lookup the location of your IP Address with [https://iplocation.net](https://iplocation.net), this will tell you if you're succefully connected to your remote VPN anchor point.  
-
-If you already have a successful remote access connection into your home network, then when you run the docker compose commands, you will not need to run the following commands; you won't need these Docker containers:  
-
-```
-sudo docker compose --file docker-compose-swag.yaml     --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-authelia.yaml --env-file docker-compose.env up -d
-```
-
-Hopefully this will get you to where you need your desired configuation. This info will eventually get into https://MediaStack.Guide and become part of the main documentation, so others can follow if they don't need VPN.  
+Restart MediaStack again after changes with `./restart.sh`  
 
 </br>
 
-## How To Access The Applications In Home Network  
+## Starting / Maintaining MediaStack
+
+To start MediaStack, you first need to configure all of the files for your system... i.e. variables for storage locations and docker user id. Then you can start your stack with the following commands:
+
+``` bash
+sudo chmod 775 *sh
+./restart.sh
+```
+
+The `restart.sh` script will:
+
+- **Reads** the variables and values saved in the `.env` environment file to manage the MediaStack using your configuration.  
+
+- **Creates** folder structure for all of the persistant storage data, and for your download / media files.  
+
+- **Permissions** are set on all files and directories for the persistant data and download / media files.
+
+- **Validates** configuration of the `docker-compose.yaml` and `.env` files for errors to ensure MediaStack will start before shutting down the running containers.  
+
+- **Download** all of the Docker images needed to run MediaStack, if there are newer Docker images on the internet (than on your Docker host), then it will download the `latest` images from the Internet.  
+
+- **Shutdown** all running Docker applications and forcably purge all **non-persistent** Docker containers, volumes, and networks (MediaStack stores all persistent data in the storage locations from the configuration files to survive reboots / system failure).  
+
+- **Moves** all of the configuration files you downloaded / edited, into the correct working locations within the persistent data storage directories.  
+
+- **Restart** all Docker containers. If newer images were downloaded during the restart, then they will be used and the application will use the same persistent data volumes.  
+
+- **Purge** all Docker images that are not presently being used after the restart. This will delete the older / unused images after newer images have been downloaded.  
+
+> NOTE: The **`restart.sh`** script was written to be the most effective / effecient way to easily deploy and update the MediaStack with new releases, and is recommended for new users.  
+
+``` bash
+./secure_authentik_database.sh
+```
+
+The `secure_authentik_database.sh` script will secure the active Authentik database in Postgresql with a database username and password.
+
+``` bash
+./create_guacamole_database.sh
+```
+
+The `create_guacamole_database.sh` script will create the new database and schema in Postgresql for Guacamole and secure the database with a username and password.
+
+> NOTE: The **`secure_authentik_database.sh`** and **`create_guacamole_database.sh`** scripts are mainly used during initial setup of MediaStack, and are only considered one-purpose use.
+
+</br>
+
+## Check Status of VPN Connection
+
+The MediaStack project focuses on **Security** and **Privacy** as some of the basic networking concepts, and uses the Gluetun Docker application to encrypt your network traffic as it passes across the Internet.
+
+If you are having network connectivity issues, or would like to check the network status of your Docker applications, there are several commands / checks that you can perform to check on connection status.
+
+- Check running Docker processes:
+
+``` bash
+sudo docker ps
+```
+
+- Check IP Addresses of containers in the "mediastack" network:
+
+``` bash
+sudo docker network inspect mediastack | grep -E '("Name"|IPv4)'
+```
+
+- Connect to Gluetun Docker container and check the IP Address:
+
+``` bash
+sudo docker exec gluetun /bin/sh -c "wget -qO- ifconfig.io"
+```
+
+- Use the following command to connect to the Docker application and start a shell CLI:
+
+``` bash
+sudo docker exec -it gluetun /bin/sh
+```
+
+- Use the following web links to check your own IP Address, and the location of the VPN IP Address:
+
+  - [https://ifconfig.io](https://ifconfig.io)  
+  - [https://iplocation.net](https://iplocation.net)  
+
+</br>  
+
+> **REMEMBER:**   If the Gluetun container is not running, or the VPN connection is down, then all Docker containers behind the Gluetun VPN container will stop passing network traffic.  
+
+</br>
+
+## How To Access The Applications In Home Network
 
 Understanding how to access the Docker applications within your own home network can be a confusing concept for those new to Docker, more so when some of the Docker applications are hidden behind other Docker applications, such as Gluetun.  
 
 Imagine the following deployment scenario:  
 
- - **User 1** has deployed their Docker applications using the "**Minimum VPN**" YAML files, so only the qBittorrent container is using the Gluetun VPN to encrypt network traffic to the Internet. Therefore, **User 1** accesses the **Jellyfin** application directly, with the URL of: **http://jellyfin:8096**.  
+- **User 1** has deployed their Docker applications using the "**Mini Download VPN**" YAML files, so only the qBittorrent container is using the Gluetun VPN to encrypt network traffic to the Internet. Therefore, **User 1** accesses the **Jellyfin** application directly, with the URL of: **<http://jellyfin:8096>**.  
 
- - **User 2** has deployed their Docker applications using the "**Full VPN**" YAML files, which has all of the "Media Player" and "Downloading" Docker containers connecting to the Internet through the Gluetun VPN, encrypting all network traffic. Therefore, **User 2**  accesses the **Jellyfin** application by using the Gluetun container, which then uses port-redirection to forward the network traffic into Jellyfin. This URL will be: **http://gluetun:8096**.  
+- **User 2** has deployed their Docker applications using the "**Full Download VPN**" YAML files, which has all of the "Media Player" and "Downloading" Docker containers connecting to the Internet through the Gluetun VPN, encrypting all network traffic. Therefore, **User 2**  accesses the **Jellyfin** application by using the Gluetun container, which then uses port-redirection to forward the network traffic into Jellyfin. This URL will be: **<http://gluetun:8096>**.  
 
 The YAML configuration files are already set up to do all the network firewalling, port forwarding, and VPN connections as standard, all that most people will need to do, it just update the **`docker-compose.env`** file and update all the IP Addresses for VPN login details for your own environment.  
 
@@ -395,9 +437,9 @@ style Jellyfin stroke:green,stroke-width:2px
 </center>
 </br></br>
 
-The network settings for your home network, and the Docker network, can be adjusted in the **`docker-compose.env`** file. Likewise, if the Gluetun container is routing outbound VPN traffic for any of the Docker applications, it can also accept inbound network traffic and re-route the traffic to any of the Docker containers connected to the Gluetun VPN, based on the port redirect rules in the Gluetun YAML file.
+The network settings for your home network, and the Docker network, can be adjusted in the **`.env`** file. Likewise, if the Gluetun container is routing outbound VPN traffic for any of the Docker applications, it can also accept inbound network traffic and re-route the traffic to any of the Docker containers connected to the Gluetun VPN, based on the port redirect rules in the Gluetun YAML file.
 
-The different network VPN security, and inbound redirection to the Gluetun attached Docker applications has already been configured in the YAML files, most users should just need to adjust the **`docker-compose.env`** file to suit your network IP addressing, then deploy the applications using the **`docker compose`** commands.
+The different network VPN security, and inbound redirection to the Gluetun attached Docker applications have already been configured in the YAML files, most users should just need to adjust the **`.env`** file to suit your network IP addressing, then deploy the applications using the **`./restart.sh`** script.
 
 </br>
 
@@ -405,7 +447,7 @@ The different network VPN security, and inbound redirection to the Gluetun attac
 
 All of the filesystems are automatically mapped between your host computers hard drives, and the virtual drives within the Docker containers. The filesystem mapping is configured in all of the YAML configuration files, so the Docker applications use the same folder structure.
 
-You will need to set up the following variables in the **`docker-compose.env`** environment configuration file, do Docker know this folders on the Docker host computer to use for the local data storage.
+You will need to set up the following variables in the **`.env`** environment configuration file, so the Docker applications can connect to the media / data storage on the local computer.
 
 ``` bash
 FOLDER_FOR_MEDIA=/your-media-folder       # Change to where you want your media to be stored
@@ -415,6 +457,8 @@ FOLDER_FOR_DATA=/your-app-configs         # Change to where you want your contai
 The **`FOLDER_FOR_MEDIA`** variable can be either Linux, Windows, MacOS, Synology, or NFS filesystems, and is the location for all of the **media storage, and transient download files** being used by the Bittorrent and Usenet applications. The filesystem mapping and directory structure between the Docker host computer, and the Docker applications, is shown in the folder structure below.  
 
 The **`FOLDER_FOR_DATA`** variable can also be either Linux, Windows, MacOS, Synology, or NFS filesystems, and is the **configuration storage** for all of the Docker applications. Docker will store the running configuration of each of the Docker applications, into their own directory, inside the **`FOLDER_FOR_DATA`** directory.  
+
+The **`restart.sh`** script will automatically create the directory structure below, based on the values you add in the **`.env`** file.  
 
 ``` { .text .no-copy }
     $ tree $FOLDER_FOR_MEDIA
@@ -469,237 +513,513 @@ The **`FOLDER_FOR_DATA`** variable can also be either Linux, Windows, MacOS, Syn
 
 </br>
 
-Use the following script to automatically create all of the subdirectories for the **`FOLDER_FOR_MEDIA`** and **`FOLDER_FOR_DATA`** folders.
+## Secure Remote Network Access
 
-Update the following variables for your own needs: **`FOLDER_FOR_MEDIA`**, **`FOLDER_FOR_DATA`**, **`PUID`**, and **`PGID`**.
+All Docker configurations are designed to allow secure remote access to your applications while away from home. The network diagram below illustrates a secure architecture built on Docker, Traefik, Authentik, CrowdSec, Cloudflare DNS, and MFA. This setup ensures that only users you explicitly authorise can access internal Docker-based services from the Internet.  
 
-If using Linux, use the `sudo id username` to get the **`PUID`** and **`PGID`** values for your Docker user.
+At the core is your Docker infrastructure, typically running on subnet 172.28.10.0/24 (customisable as needed). Multiple applications are hosted as Docker containers within this network. Once remotely authenticated, users are granted access to Heimdall, Homarr, or Homepage—these serve as landing page portals, providing easy navigation to other internal applications.  
 
-**Linux Based Command Line:**
+Incoming remote connections are routed through Traefik, which acts as a reverse proxy and terminates SSL using a valid digital certificate to secure all HTTPS sessions. Traefik intercepts all requests and forwards them to the appropriate internal service. CrowdSec analyses incoming traffic against threat intelligence feeds and blocks requests from sources identified as malicious or suspicious.  
+
+This architecture provides a secure, scalable, and manageable solution for remote access. Only authorised, authenticated users can reach your internal applications, with threat detection and strong access controls in place—balancing security with ease of use.  
+
+</br>
+
+<center>
+
+``` mermaid
+flowchart LR
+  subgraph subGraph0["Internet Zone"]
+    goodguy["&#128522 Good Guys"]
+    badguy["&#128373 Bad Guys"]
+  end
+  subgraph subGraph1["Reverse Proxy Layer"]
+    traefik["Traefik"]
+    crowdsec["CrowdSec"]
+  end
+  subgraph subGraph2["Auth Layer"]
+    auth["Authentik"]
+  end
+  subgraph subGraph3["Docker Web Applications"]
+    webauth["Web Apps<p>Auth / SSO / MFA"]
+    webapp["Web Apps"]
+  end
+    block["Access Blocked"]
+    goodguy -- 1 ---> traefik
+    badguy -- 1 ---> traefik
+    traefik -- 2 ---> crowdsec & crowdsec
+    crowdsec -- 3 ---> traefik
+    crowdsec -. 3 .-> traefik
+    traefik -. 4 -.-> block
+    traefik -- 4 --> webauth
+    webauth -- 5 ---> auth
+    auth -- 6 ---> webauth
+    auth -. 6 .-> webauth
+    webauth -- 7 --> webapp
+    webauth -. 7 .-> block
+    crowdsec --- auth
+    style goodguy  fill:green,       stroke:white,      stroke-width:2px
+    style badguy   fill:brown,       stroke:white,      stroke-width:2px
+    style traefik  fill:blue,        stroke:white,      stroke-width:2px
+    style crowdsec fill:blue,        stroke:white,      stroke-width:2px
+    style webauth  fill:black,       stroke:white,      stroke-width:2px
+    style auth     fill:black,       stroke:white,      stroke-width:2px
+    style block    fill:brown,       stroke:white,      stroke-width:2px
+    style webapp   fill:green,       stroke:white,      stroke-width:2px
+    linkStyle 0 stroke:green,        stroke-width:2px,  fill:none
+    linkStyle 1 stroke:red,          stroke-width:2px,  fill:none,   stroke-dasharray:5,5
+    linkStyle 2 stroke:green,        stroke-width:2px,  fill:none
+    linkStyle 3 stroke:red,          stroke-width:2px,  fill:none,   stroke-dasharray:5,5
+    linkStyle 4 stroke:green,        stroke-width:2px,  fill:none
+    linkStyle 5 stroke:red,          stroke-width:2px,  fill:none,   stroke-dasharray:5,5
+    linkStyle 6 stroke:red,          stroke-width:2px,  fill:none,   stroke-dasharray:5,5
+    linkStyle 7 stroke:green,        stroke-width:2px,  fill:none
+    linkStyle 8 stroke:green,        stroke-width:2px,  fill:none
+    linkStyle 9 stroke:green,        stroke-width:2px,  fill:none
+    linkStyle 10 stroke:red,         stroke-width:2px,  fill:none,   stroke-dasharray:5,5
+    linkStyle 11 stroke:green,       stroke-width:2px,  fill:none
+    linkStyle 12 stroke:red,         stroke-width:2px,  fill:none,   stroke-dasharray:5,5
+    linkStyle 13 stroke:transparent, stroke-width:0, fill:none
+```
+
+</br>
+
+| Step:  | Component:   | Action:                                                                                                  |
+|:------:|--------------|----------------------------------------------------------------------------------------------------------|
+|   1    | User         | Sends HTTPS web request to Docker web application via Traefik.                                           |
+|   2    | Traefik      | Reverse proxy receives HTTPS request and requests threat intelligence check.                             |
+|   3    | CrowdSec     | Threat analysis identifies traffic as good or bad and notifies Traefik.                                  |
+|   4    | Traefik      | Bad traffic is blocked by the Traefik bouncer plugin; good traffic continues toward the web application. |
+|   5    | Web Auth     | ForwardAuth middleware intercepts request, delegates authentication / authorisation to Authentik.        |
+|   6    | Authentik    | Authenticates user (including MFA) and grants access if user is authorised.                              |
+|   7    | Web App      | Allows or blocks access based on Authentik permissions and application-level access controls.            |
+
+</center>
+</br></br>
+
+## Tailscale Mesh Network Access
+
+MediaStack also supports secure remote access via a Tailscale mesh network, providing direct, encrypted connectivity between approved devices and internal Docker applications. The architecture leverages Headscale (an open-source Tailscale coordination server) and Headplane (web UI for Headscale) to manage device enrollment, key exchange, and mesh configuration independently of Tailscale’s commercial cloud.
+
+Authorised users install the Tailscale client on their devices, which automatically establish secure peer-to-peer tunnels to the Docker network. These tunnels operate over the internal subnet (typically 172.28.10.0/24, but configurable as needed), allowing seamless, private access to internal applications - even when outside the home or office.
+
+All mesh connections are authenticated and managed through Headscale, ensuring that only devices you approve can participate in the network. Traffic is encrypted end-to-end using WireGuard, and access can be further restricted with network ACLs and exit nodes if required. The result is a secure, manageable, and flexible remote access solution - removing the need for traditional VPNs, exposing minimal attack surface, and retaining full control over your access policy.
+
+<center>
+
+``` mermaid
+flowchart LR
+  %% Subgraph: Internet Zone
+  subgraph subGraph0["Internet Zone"]
+    goodguy["😊 Tailscale Client"]
+    exit["🌐 Exit-Node<p>Network Exit"]
+  end
+
+  %% Subgraph: Reverse Proxy Layer
+  subgraph subGraph1["Reverse Proxy"]
+    crowdsec["CrowdSec"]
+    traefik["Traefik"]
+  end
+
+  %% Subgraph: Tailscale Service
+  subgraph subGraph2["Tailscale Service"]
+    headscale["Headscale<br>( Coordination Server )"]
+    headplane["😊 Headplane<br>( Headscale WebUI )"]
+    tailscale["Tailscale<br>( Exit-Node )"]
+  end
+
+  %% Subgraph: Docker Web Applications
+  subgraph subGraph3["Docker Web Applications"]
+    webapp["Web Apps"]
+  end
+
+  goodguy -- 1 --> traefik
+  traefik -- 2 --> crowdsec
+  crowdsec -- 3 --> traefik
+  traefik -- 4 --> headscale
+  headscale -- 5 --> tailscale
+  tailscale -- 6 --> webapp
+  tailscale -- 7 --> exit
+  headplane -- 8 ---> headscale
+
+  style goodguy   fill:green, stroke:white,  stroke-width:2px
+  style traefik   fill:blue,  stroke:white,  stroke-width:2px
+  style crowdsec  fill:blue,  stroke:white,  stroke-width:2px
+  style headplane fill:black, stroke:white,  stroke-width:2px
+  style headscale fill:black, stroke:white,  stroke-width:2px
+  style tailscale fill:black, stroke:white,  stroke-width:2px
+  style webapp    fill:green, stroke:white,  stroke-width:2px
+  style exit      fill:green, stroke:white,  stroke-width:2px
+  linkStyle 0 stroke:green,   stroke-width:2px,  fill:none
+  linkStyle 1 stroke:green,   stroke-width:2px,  fill:none
+  linkStyle 2 stroke:green,   stroke-width:2px,  fill:none
+  linkStyle 3 stroke:green,   stroke-width:2px,  fill:none
+  linkStyle 4 stroke:green,   stroke-width:2px,  fill:none
+  linkStyle 5 stroke:green,   stroke-width:2px,  fill:none
+  linkStyle 6 stroke:green,   stroke-width:2px,  fill:none
+  linkStyle 7 stroke:green,   stroke-width:2px,  fill:none
+```
+
+</br></br>
+
+| Step:  | Component:       | Action:                                                                                |
+|:------:|------------------|----------------------------------------------------------------------------------------|
+|   1    | Tailscale Client | Sends network request via Traefik reverse proxy.                                       |
+|   2    | Traefik          | Receives network request and submits for threat intelligence check.                    |
+|   3    | CrowdSec         | Analyses request for threats and informs Traefik to allow or block the request.        |
+|   4    | Traefik          | Allowed request is forwarded to Headscale coordination server.                         |
+|   5    | Headscale        | Coordinates device registration, key exchange, and mesh networking via Tailscale.      |
+|   6    | Tailscale        | Requests for Docker Web Applications are sent to the relevant web port on Docker host. |
+|   7    | Tailscale        | Requests for Internet services are routed out via your home Internet connection.       |
+|   8    | Headplane        | Provides Web UI/API for managing Headscale - Manages users, devices, routes and ACLs.  |
+
+</center>
+</br></br>
+
+## Configure Headscale / Tailscale / Headplane
+
+Replace all instances of `example.com` in the configuration files with your own domain name  
+
+> NOTE: Tailscale Authkey can't be set in `.env` file until the Headscale container has been deployed after the first restart.  
+
+## Register Tailscale Exit Node with Headscale
+
+Execute these commands once Headscale has been deployed:  
+
 ``` bash
-export FOLDER_FOR_MEDIA=/your-media-folder       # Change to where you want your media to be stored
-export FOLDER_FOR_DATA=/your-app-configs         # Change to where you want your container configurations to be stored
-
-export PUID=1000
-export PGID=1000
-
-sudo -E mkdir -p $FOLDER_FOR_DATA/{authelia/assets,bazarr,ddns-updater,gluetun,heimdall,homarr/{configs,data,icons},homepage,jellyfin,jellyseerr,lidarr,mylar,plex,portainer,prowlarr,qbittorrent,radarr,readarr,sabnzbd,sonarr,swag,tdarr/{server,configs,logs},tdarr_transcode_cache,unpackerr,whisparr}
-sudo -E mkdir -p $FOLDER_FOR_MEDIA/media/{anime,audio,books,comics,movies,music,photos,tv,xxx}
-sudo -E mkdir -p $FOLDER_FOR_MEDIA/usenet/{anime,audio,books,comics,complete,console,incomplete,movies,music,prowlarr,software,tv,xxx}
-sudo -E mkdir -p $FOLDER_FOR_MEDIA/torrents/{anime,audio,books,comics,complete,console,incomplete,movies,music,prowlarr,software,tv,xxx}
-sudo -E mkdir -p $FOLDER_FOR_MEDIA/watch
-sudo -E mkdir -p $FOLDER_FOR_MEDIA/filebot/{input,output}
-sudo -E chmod -R 775 $FOLDER_FOR_MEDIA $FOLDER_FOR_DATA
-sudo -E chown -R $PUID:$PGID $FOLDER_FOR_MEDIA $FOLDER_FOR_DATA
+sudo docker exec -it headscale headscale users create exit-node
+sudo docker exec -it headscale headscale users list
 ```
 
-
-
-**Windows Based Command Prompt:**
-``` cmd
-set FOLDER_FOR_MEDIA=D:\Your-Media-Folder        # Change to where you want your media to be stored
-set FOLDER_FOR_DATA=D:\Your-App-Configs          # Change to where you want your container configurations to be stored
-
-FOR /D %I IN (authelia\assets bazarr ddns-updater gluetun heimdall homarr\configs homarr\data homarr\icons homepage jellyfin jellyseerr lidarr mylar plex portainer prowlarr qbittorrent radarr readarr sabnzbd sonarr swag tdarr\server tdarr\configs tdarr\logs tdarr_transcode_cache unpackerr whisparr) DO mkdir %FOLDER_FOR_DATA%\%I
-FOR /D %I IN (anime audio books comics movies music photos tv xxx) DO mkdir %FOLDER_FOR_MEDIA%\media\%I
-FOR /D %I IN (anime audio books comics complete console incomplete movies music prowlarr software tv xxx) DO mkdir %FOLDER_FOR_MEDIA%\usenet\%I
-FOR /D %I IN (anime audio books comics complete console incomplete movies music prowlarr software tv xxx) DO mkdir %FOLDER_FOR_MEDIA%\torrents\%I
-mkdir %FOLDER_FOR_MEDIA%\watch
-mkdir %FOLDER_FOR_MEDIA%\filebot\input %FOLDER_FOR_MEDIA%\filebot\output
-```
-</br>
-
-> You can deploy the MediaStack Docker on other operating systems, such as Windows / Synology. Visit the [MediaStack.Guide](https://MediaStack.Guide) website to get the scripts to create the directory structure on Windows, MacOS, and Synology operating systems.  
->  
-> PUID and PGID are not needed on Windows systems.  
-
-</br>
-
-## What Is The Difference Between The Single and Multiple YAML Configurations
-
-All of the Docker configurations are the same, however, they can be deployed using a "Single" YAML file, or "Multiple" YAML files, depending on your needs and experience with Docker applications.
-
-</br>
-
-### Single YAML File Deployment:  
-
-Advanced users often prefer a single YAML file as it encapsulates the entire network and application configurations in one place. This method simplifies management and ensures all services are deployed together, maintaining consistency and reducing the risk of configuration mismatches. However, this approach requires a deep understanding of Docker and YAML syntax, as a single error can disrupt the deployment of all services.  
-
-Example:  
-
-```
-vi docker-compose.env
-sudo docker compose --file docker-compose-mediastack.yaml --env-file docker-compose.env up -d
-```
-
-> NOTE: You must update the **`docker-compose.env`** file for your needs, prior to running **`docker compose`**.  
-
-</br>
-
-### Multiple YAML Files Deployment:  
-
-New users benefit from using multiple YAML files, each dedicated to an individual Docker application. This modular approach simplifies troubleshooting and allows users to manage each service independently. If an issue arises, it’s easier to pinpoint and resolve. Additionally, it provides flexibility to update or redeploy specific applications without affecting the entire stack.  
-
-**If you choose to deploy the Docker containers individually, you MUST deploy the Gluetun container first**. The Gluetun Docker container sets up the essential network configurations that establish the foundational network infrastructure for all other Docker containers. Without it, subsequent deployments will fail, as they rely on the network settings defined within the Gluetun YAML file. This prerequisite ensures that all containers can communicate correctly and securely within the Docker network.
-
-> NOTE: You must update the **`docker-compose.env`** file for your needs, prior to running **`docker compose`**.  
-
-</br>  
-
-### Edit Environment Variables:  
-
-Edit the .ENV file to update all of the variables to suit your home environment.  
-
-``` bash  
-vi docker-compose.env
-```
-
-</br>  
-
-### Pull All Docker Images:  
-
-You can use the following script to pull down all of the Docker images from all of the Docker Compose YAML files.  
-
-This step is optional as images are pulled down during the deployment during the next step, however it will allow you to separate the steps if you want a little more control on stages.  
-
-``` bash  
-# Loop through all .yaml files in the current directory
-for file in *.yaml; do
-  echo "Pulling images from $file..."
-  sudo docker compose --file "$file" --env-file docker-compose.env pull
-done
-```
-
-> NOTE: Some older versions of Docker Compose may need to be deployed using command `docker-compose`, instead of the new `docker compose` command.  
->  
-> Update the script above /below, if you need to use `docker-compose`.  
-
-</br>  
-
-### Deploy All Docker Containers:  
-
-Use the following commands to deploy the Docker images.  
+List of users will be displayed showing their "ID" number:  
 
 ``` bash
-sudo docker compose --file docker-compose-gluetun.yaml      --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-qbittorrent.yaml  --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-sabnzbd.yaml      --env-file docker-compose.env up -d
-
-sudo docker compose --file docker-compose-prowlarr.yaml     --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-lidarr.yaml       --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-mylar.yaml        --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-radarr.yaml       --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-readarr.yaml      --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-sonarr.yaml       --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-whisparr.yaml     --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-bazarr.yaml       --env-file docker-compose.env up -d
-
-sudo docker compose --file docker-compose-jellyfin.yaml     --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-jellyseerr.yaml   --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-plex.yaml         --env-file docker-compose.env up -d
-
-sudo docker compose --file docker-compose-homarr.yaml       --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-homepage.yaml     --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-heimdall.yaml     --env-file docker-compose.env up -d
-
-sudo docker compose --file docker-compose-flaresolverr.yaml --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-unpackerr.yaml    --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-tdarr.yaml        --env-file docker-compose.env up -d
-
-sudo docker compose --file docker-compose-portainer.yaml    --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-filebot.yaml      --env-file docker-compose.env up -d
-
-sudo docker compose --file docker-compose-swag.yaml         --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-authelia.yaml     --env-file docker-compose.env up -d
-sudo docker compose --file docker-compose-ddns-updater.yaml --env-file docker-compose.env up -d
+ID | Name | Username  | Email | Created            
+1  |      | exit-node |       | 2025-05-17 23:30:00
 ```
 
-</br>  
+Create a PreAuthKey for "exit-node" with following command:  
 
-> If there are Docker applications you do not want to run in your MediaStack, then you just don't need to run the **`docker compose`** command for these applications.
+``` bash
+sudo docker exec -it headscale headscale --user 1 preauthkeys create
+```
+
+Output will display as:
+
+``` bash
+2025-05-18T09:46:34+10:00 TRC expiration has been set expiration=3600000
+4f9e5c04a019273ef6356b3f4c173b2a896749e7364993f5
+```
+
+Add the authkey to `TAILSCALE_AUTHKEY` in the `.env` file.  
+
+Restart the Tailscale container:  
+
+``` bash
+sudo docker compose restart tailscale
+```
+
+Check Tailscale exit node has connected and registered with Headscale:  
+
+``` bash
+sudo docker exec -it headscale headscale nodes list
+```
+
+Check to see if the Tailscale exit node has registered the local / home subnet addresses with the Headscale server:  
+
+``` bash
+sudo docker exec -it headscale headscale nodes list-routes
+```
+
+List of routes for each host will be displayed showing their "ID" number:  
+
+``` bash
+ID | Hostname  | Approved | Available                                       | Serving (Primary)
+1  | exit-node |          | 0.0.0.0/0, 192.168.1.0/24, 172.28.10.0/24, ::/0 |  
+```
+
+Enable IP routing out of the Tailscale exit node with the following command:  
+
+``` bash
+sudo docker exec -it headscale headscale nodes approve-routes --identifier 1 --routes "0.0.0.0/0,192.168.1.0/24,172.28.10.0/24,::/0"
+sudo docker exec -it headscale headscale nodes list-routes
+```
+
+The IP routes will now be enabled and look like this:  
+
+``` bash
+ID | Hostname  | Approved                                        | Available                                       | Serving (Primary)  
+1  | exit-node | 0.0.0.0/0, 192.168.1.0/24, 172.28.10.0/24, ::/0 | 0.0.0.0/0, 192.168.1.0/24, 172.28.10.0/24, ::/0 | 192.168.1.0/24, 172.28.10.0/24, 0.0.0.0/0, ::/0
+```
+
+### Register Mobile Tailscale Application with Headscale
+
+You can now download the official Tailscale application, and when prompted to login, select a custom URL.  
+
+Enter your home Headscale URL: [https://headscale.example.com](https://headscale.example.com)  
+
+When you select connect, it will ask if you want to go to the URL, select Yes, then it will show a connection string like  
+
+``` bash
+headscale nodes register --user USERNAME --key 64LErdY2YcnMdNLNYc6wJJzE
+```
+
+We need to first create a user account, then register the Tailscale node against that account:  
+
+``` bash
+sudo docker exec -it headscale headscale users create alice
+sudo docker exec -it headscale headscale nodes register --user alice --key 64LErdY2YcnMdNLNYc6wJJzE
+```
+
+The Tailscale will now automatically connect with the Headscale server, which can be checked with commands:  
+
+``` bash
+sudo docker exec -it headscale headscale users list
+sudo docker exec -it headscale headscale nodes list
+sudo docker exec -it headscale headscale nodes list-routes
+```
+
+You can now go to the Tailscale application on your phone, and select `Exit Node` --> `exit-node` and turn on `Allow Local Network Access`.  
+
+You can also go into the Tailscale application settings on your phone, and turn on `VPN On Demand`, so you always have remote access when away from home.  
+
+### WebUI Managed with Headplane
+
+Headplane is a WebUI control for Headscale and is accessible at [https://headplane.example.com/admin/](https://headplane.example.com/admin/)    NOTE: "/" is needed at the end.  
+
+You can generate an API key to connect Headplane to Headscale with:  
+
+``` bash
+sudo docker exec -it headscale headscale apikeys create --expiration 999d
+```
+
+The API Key can now be used in the Headplane portal:  
+
+``` bash
+xRYtN-G.frqhgHAC3jqLMbBqVTTRwAs2lWxSTeHr
+```
+
+The API Key can be stored in the Headplane configuration so its always used without prompting:
+
+``` bash
+vi headscale-config.yaml
+```
+
+Update this section:  
+
+``` bash
+  headscale_api_key: "xRYtN-G.frqhgHAC3jqLMbBqVTTRwAs2lWxSTeHr"
+```
+
+Restart the MediaStack so the configuration file is copied to the correct locaton:  
+
+``` bash
+./restart.sh
+```
 
 </br>
 
-## Check Status of VPN Connection
+### Additional Support for Headscale / Tailscale / Headplane
 
-The MediaStack project focuses on **Security** and **Privacy** as some of the basic networking concepts, and uses the Gluetun Docker application to encrypt your network traffic as it passes across the Internet.
+You can head over to any of the websites for futher configuration details, or connect to the Discord server and discuss issues with other users:  
 
-If you are having network connectivity issues, or would like to check the network status of your Docker applications, there are several commands / checks that you can perform to check on connection status.
+- Headscale: [https://headscale.net/stable](https://headscale.net/stable)  
+- Tailscale: [https://tailscale.com](https://tailscale.com)  
+- Headplane: [https://github.com/tale/headplane](https://github.com/tale/headplane)  
+</br>
+- Support Discord: [https://discord.gg/c84AZQhmpx](https://discord.gg/c84AZQhmpx)  
 
- - Check running Docker processes:
-```
-sudo docker ps
-```
+## Configuring Authentik
 
- - Check IP Addresses of containers in the "mediastack" network:
-```
-sudo docker network inspect mediastack
-```
+Adjust Authentik brand:  
 
- - Connect to Gluetun Docker container and check the IP Address:
-```
-sudo docker exec -it gluetun /bin/sh -c "curl ifconfig.me"
-sudo docker exec -it gluetun /bin/sh -c "wget -qO- ifconfig.me"
-```
+- Admin Interface --> System --> Brands --> Edit "authentik-default"  
+- Title: MediaStack - Authentik  
+- Select "Update"  
 
- - Use the following command to connect to the Docker application and start a shell CLI:
-```
-sudo docker exec -it gluetun /bin/sh
-```
+Force MFA for all users:  
 
- - Use the following web links to check your own IP Address, and the location of the VPN IP Address:
+- Admin Interface --> Flows and Stages --> Stages --> Edit "default-authentication-mfa-validation"  
+- Not configured action: Force the user to configure an authenticator  
+- Selected Stages: default-authentication-login (User Login Stage)  
+- Select "Update"  
 
-   - https://ifconfig.me  
-   - https://iplocation.net  
+## Add Application in Authentik
 
-<br>  
+Create Authentik Application:  
 
-> **REMEMBER:**   If the Gluetun container is not running, or the VPN connection is down, then all Docker containers behind the Gluetun VPN container will stop passing network traffic.  
+- Admin Interface --> Applications --> Create with Provider  
+- Name: Authentik  
+- Slug: authentik  
+- Launch URL: <https://auth.example.com>            <-- change to your domain  
+  - Open in New Tab: No  
+- Select "Next"  
+- Choose A Provider: Proxy Provider  
+- Select "Next"  
+- Name: Provider for Authentik  
+- Authorization flow: default-provider-authorization-explicit-consent (Authorize Application)  
+- Select "Forward auth (domain level)"  
+- Authentication URL: <https://auth.example.com>    <-- change to your domain  
+- Cookie domain: example.com                        <-- change to your domain  
+- Advanced flow settings:  
+- Authentication flow: default-authentication-flow (Welcome to authentik!)  
+- Select "Next"  
+- Configure Bindings - skip this step  
+- Select "Next"  
+- Select "Submit"  
 
-<br>
+Add application to outposts:  
 
-## How To Debug My Docker Deployment  
+- Admin Interface --> Applications --> Outposts  
+- Edit: "authentik Embedded Outpost"  
+- Update Outpost:  
+- Select "Authentik" application in "Available Applications" and move across to "Selected Applications"  
+- Select "Update"  
 
-Occasstionally your Docker applications won't deploy properly on different systems, as we all have different configurations, such as networking, drive mappings, and even VPN credentials. When configurations are not correct, the Docker containers will fail to start, and we need to undertake some debugging to see the errors in the logs.  
+Restart docker stack:  
 
-Using the "**Individual Deployment**" method described above is the best way to debug, as we deploy only one Docker application at a time, allowing us to resolve the configuration issues in one application, before moving on to the next Docker application to deploy.  
-
-Debug the Docker deployment by running the ```docker compose``` command on the CLI, without the ```-d``` switch, this will display all of the logs directly in the command prompt window.  
-
-Example:  
-
-```
-sudo docker compose --file docker-compose-gluetun.yaml --env-file docker-compose.env up
-```
-
-Press **CTRL + C** once you have read the Docker application logs, and need to exit back to the CLI.  
-
-You can also read the Docker logs for the application, by using the following command.  
-
-```
-docker logs gluetun
-```
-
-If you want to continuously view the logs in real-time, you can use the -f (follow) option:
-
-```
-docker logs -f gluetun
+``` bash
+sudo docker compose down
+sudo docker compose up -d
 ```
 
-This command will display the logs and continue to update as new log entries are generated; press **CTRL + C** to quit stream the logs from Docker.  
+or  
 
-Once you have identified and resolved any issues which prevented your Docker applications starting, then you can use the original ```-d``` command syntax to execute the Docker application in "Detacted Mode" (headless), so they continue to run in the background.  
-
-```
-sudo docker compose --file docker-compose-gluetun.yaml --env-file docker-compose.env up
+``` bash
+./restart.sh
 ```
 
-</br>  
+Goto: [https://auth.example.com](https://auth.example.com) <-- change to your domain  
 
+</br>
+
+## Configure CrowdSec
+
+Create a Crowdsec account, and obtain your Crowdsec security engine enrolement key from:  
+
+- [https://app.crowdsec.net/security-engines](https://app.crowdsec.net/security-engines)  
+
+``` bash
+sudo docker exec crowdsec cscli console enroll cm1yipaufk0021g1u01fq27s3
+sudo docker exec crowdsec cscli collections install crowdsecurity/base-http-scenarios crowdsecurity/http-cve crowdsecurity/linux crowdsecurity/iptables crowdsecurity/sshd crowdsecurity/traefik crowdsecurity/plex
+sudo docker exec crowdsec cscli parsers install crowdsecurity/syslog-logs crowdsecurity/iptables-logs crowdsecurity/sshd-logs crowdsecurity/traefik-logs crowdsecurity/whitelists
+sudo docker exec crowdsec cscli appsec-configs install crowdsecurity/virtual-patching crowdsecurity/appsec-default crowdsecurity/generic-rules
+sudo docker exec crowdsec cscli appsec-rules install crowdsecurity/base-config
+sudo docker exec crowdsec cscli console enable console_management
+sudo docker exec crowdsec cscli capi register
+sudo docker exec crowdsec cscli bouncers add traefik-bouncer
+```
+
+Crowdsec will output the Local API Key (crowdsecLapiKey) for the bouncer:  
+
+``` bash
+API key for 'traefik-bouncer':
+
+   ***REMOVED***
+
+Please keep this key since you will not be able to retrieve it!
+```
+
+The CrowdSec Local API Key (crowdsecLapiKey) needs to be added to the Traefik `dynamic.yaml` file  
+
+``` bash
+sudo vi traefik-dynamic.yaml
+```
+
+``` yaml
+          crowdsecLapiKey: ***REMOVED***
+```
+
+``` bash
+./restart
+```
+
+You must go back to [https://app.crowdsec.net/security-engines](https://app.crowdsec.net/security-engines) and approve registration of the new CrowdSec docker engine into the online portal.  
+
+Check the status of Crowdsec components:  
+
+``` bash
+sudo docker exec crowdsec cscli console status
+sudo docker exec crowdsec cscli collections list
+sudo docker exec crowdsec cscli scenarios list
+sudo docker exec crowdsec cscli parsers list
+sudo docker exec crowdsec cscli bouncers list
+sudo docker exec crowdsec cscli alerts list
+sudo docker exec crowdsec cscli metrics
+
+
+sudo docker exec crowdsec cscli appsec-configs list
+sudo docker exec crowdsec cscli appsec-rules list
+```
+
+Crowdsec will display the following output:  
+
+``` bash
++--------------------+-----------+------------------------------------------------------+
+| Option Name        | Activated | Description                                          |
++--------------------+-----------+------------------------------------------------------+
+| custom             | ✅        | Forward alerts from custom scenarios to the console  |
+| manual             | ✅        | Forward manual decisions to the console              |
+| tainted            | ✅        | Forward alerts from tainted scenarios to the console |
+| context            | ✅        | Forward context with alerts to the console           |
+| console_management | ✅        | Receive decisions from console                       |
++--------------------+-----------+------------------------------------------------------+
+-------------------------------------------------------------------------------------------------------------
+ COLLECTIONS                                                                                                 
+-------------------------------------------------------------------------------------------------------------
+ Name                               📦 Status    Version  Local Path                                         
+-------------------------------------------------------------------------------------------------------------
+ crowdsecurity/base-http-scenarios  ✔️  enabled  1.0      /etc/crowdsec/collections/base-http-scenarios.yaml 
+ crowdsecurity/http-cve             ✔️  enabled  2.9      /etc/crowdsec/collections/http-cve.yaml            
+ crowdsecurity/iptables             ✔️  enabled  0.2      /etc/crowdsec/collections/iptables.yaml            
+ crowdsecurity/linux                ✔️  enabled  0.2      /etc/crowdsec/collections/linux.yaml               
+ crowdsecurity/plex                 ✔️  enabled  0.1      /etc/crowdsec/collections/plex.yaml                
+ crowdsecurity/sshd                 ✔️  enabled  0.5      /etc/crowdsec/collections/sshd.yaml                
+ crowdsecurity/traefik              ✔️  enabled  0.1      /etc/crowdsec/collections/traefik.yaml             
+-------------------------------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------------------------------------
+ PARSERS                                                                                                      
+--------------------------------------------------------------------------------------------------------------
+ Name                            📦 Status    Version  Local Path                                             
+--------------------------------------------------------------------------------------------------------------
+ crowdsecurity/cri-logs          ✔️  enabled  0.1      /etc/crowdsec/parsers/s00-raw/cri-logs.yaml            
+ crowdsecurity/dateparse-enrich  ✔️  enabled  0.2      /etc/crowdsec/parsers/s02-enrich/dateparse-enrich.yaml 
+ crowdsecurity/docker-logs       ✔️  enabled  0.1      /etc/crowdsec/parsers/s00-raw/docker-logs.yaml         
+ crowdsecurity/geoip-enrich      ✔️  enabled  0.5      /etc/crowdsec/parsers/s02-enrich/geoip-enrich.yaml     
+ crowdsecurity/http-logs         ✔️  enabled  1.3      /etc/crowdsec/parsers/s02-enrich/http-logs.yaml        
+ crowdsecurity/iptables-logs     ✔️  enabled  0.5      /etc/crowdsec/parsers/s01-parse/iptables-logs.yaml     
+ crowdsecurity/plex-allowlist    ✔️  enabled  0.2      /etc/crowdsec/parsers/s02-enrich/plex-allowlist.yaml   
+ crowdsecurity/sshd-logs         ✔️  enabled  2.9      /etc/crowdsec/parsers/s01-parse/sshd-logs.yaml         
+ crowdsecurity/syslog-logs       ✔️  enabled  0.8      /etc/crowdsec/parsers/s00-raw/syslog-logs.yaml         
+ crowdsecurity/traefik-logs      ✔️  enabled  0.9      /etc/crowdsec/parsers/s01-parse/traefik-logs.yaml      
+ crowdsecurity/whitelists        ✔️  enabled  0.3      /etc/crowdsec/parsers/s02-enrich/whitelists.yaml       
+--------------------------------------------------------------------------------------------------------------
+-----------------------------------------------------------------------------
+ Name             IP Address  Valid  Last API pull  Type  Version  Auth Type 
+-----------------------------------------------------------------------------
+ traefik-bouncer              ✔️                                   api-key   
+-----------------------------------------------------------------------------
+No active alerts
+------------------------------------------------------------------------------------------------------
+ APPSEC-CONFIGS                                                                                       
+------------------------------------------------------------------------------------------------------
+ Name                          📦 Status    Version  Local Path                                       
+------------------------------------------------------------------------------------------------------
+ crowdsecurity/appsec-default  ✔️  enabled  0.2      /etc/crowdsec/appsec-configs/appsec-default.yaml 
+ crowdsecurity/generic-rules   ✔️  enabled  0.3      /etc/crowdsec/appsec-configs/generic-rules.yaml  
+------------------------------------------------------------------------------------------------------
+----------------------------------------------------------------------------------------------
+ APPSEC-RULES                                                                                 
+----------------------------------------------------------------------------------------------
+ Name                       📦 Status    Version  Local Path                                  
+----------------------------------------------------------------------------------------------
+ crowdsecurity/base-config  ✔️  enabled  0.1      /etc/crowdsec/appsec-rules/base-config.yaml 
+----------------------------------------------------------------------------------------------
+```
 
 ## WebUI Management For Docker - Portainer  
 
-Managing Docker via the CLI can be complex and challenging, especially for users who are not familiar with command-line syntax and operations. The CLI requires precise commands and a good understanding of Docker’s functionalities, which can be time-consuming and prone to errors. 
+Managing Docker via the CLI can be complex and challenging, especially for users who are not familiar with command-line syntax and operations. The CLI requires precise commands and a good understanding of Docker’s functionalities, which can be time-consuming and prone to errors.  
 
 MediaStack includes the "**Community Edition**" of Portainer, which offers a user-friendly alternative to CLI, by providing a graphical web application to manage Docker environments. With Portainer, users can easily deploy, configure, and monitor Docker containers through an intuitive interface. This reduces the complexity and learning curve associated with the CLI, making Docker management accessible and efficient for both beginners and experienced users. Portainer simplifies Docker operations, enhances productivity, and improves overall user experience.  
 
@@ -707,7 +1027,7 @@ You can access your Portainer instance at: [http://localhost:9000](http://localh
 
 </br>  
 
-# Piracy Notice  
+## Piracy Notice  
 
 Using Docker to deploy the applications in the MediaStack is a great way to store, manage, and access your digital media that you own, or have legally acquired, and particularly when dealing with the digital media your children are exposed to. Docker allows easy deployment, updates, and maintenance, ensuring optimal performance without system interference.  
 
