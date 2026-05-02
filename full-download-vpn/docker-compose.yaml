@@ -678,6 +678,15 @@ services:
       - SHADOWSOCKS=off
       - OPENVPN_PROTOCOL=udp
       - OPENVPN_PERIOD=24h
+      - HEALTH_TARGET_ADDRESSES=1.1.1.1:443,9.9.9.9:443
+      - HEALTH_VPN_DURATION_INITIAL=30s
+      - HEALTH_VPN_DURATION_ADDITION=10s
+      - HEALTH_SUCCESS_WAIT_DURATION=10s
+      - DNS_ADDRESS=127.0.0.1
+      - DOT=on
+      - DOT_PROVIDERS=cloudflare
+      - DNS_UPSTREAM_RESOLVER_TYPE=DoT
+      - DNS_KEEP_NAMESERVER=off
     # Relying on Gluetun's built-in healthcheck which securely checks the internal proxy state.
     # Custom ping healthchecks are known to cause random restart loops and connection drops.
     networks:
@@ -708,7 +717,6 @@ services:
       - PUID=${PUID:?err}
       - PGID=${PGID:?err}
       - TZ=${TIMEZONE:?err}
-      - DOCKER_MODS=ghcr.io/themepark-dev/theme.park:bazarr
       - TP_THEME=${TP_THEME:?err}
     network_mode: "service:gluetun"
     #    ports:
@@ -1126,7 +1134,6 @@ services:
       - PUID=${PUID:?err}
       - PGID=${PGID:?err}
       - TZ=${TIMEZONE:?err}
-      - DOCKER_MODS=ghcr.io/themepark-dev/theme.park:lidarr
       - TP_THEME=${TP_THEME:?err}
     network_mode: "service:gluetun"
     #    ports:
@@ -1173,7 +1180,6 @@ services:
       - PUID=${PUID:?err}
       - PGID=${PGID:?err}
       - TZ=${TIMEZONE:?err}
-      - DOCKER_MODS=ghcr.io/themepark-dev/theme.park:mylar3
       - TP_THEME=${TP_THEME:?err}
     network_mode: "service:gluetun"
     #    ports:
@@ -1322,7 +1328,6 @@ services:
       - PUID=${PUID:?err}
       - PGID=${PGID:?err}
       - TZ=${TIMEZONE:?err}
-      - DOCKER_MODS=ghcr.io/themepark-dev/theme.park:prowlarr
       - TP_THEME=${TP_THEME:?err}
     network_mode: "service:gluetun"
     #    ports:
@@ -1371,7 +1376,6 @@ services:
       - UMASK=${UMASK:?err}
       - TZ=${TIMEZONE:?err}
       - WEBUI_PORT=${WEBUI_PORT_QBITTORRENT:?err}
-      - DOCKER_MODS=ghcr.io/themepark-dev/theme.park:qbittorrent
       - TP_THEME=${TP_THEME:?err}
     ## Do Not Change Network for qBittorrent
     ## qBittorrent MUST always use a VPN / Secure Internet connection
@@ -1418,7 +1422,6 @@ services:
       - PUID=${PUID:?err}
       - PGID=${PGID:?err}
       - TZ=${TIMEZONE:?err}
-      - DOCKER_MODS=ghcr.io/themepark-dev/theme.park:radarr
       - TP_THEME=${TP_THEME:?err}
     network_mode: "service:gluetun"
     #    ports:
@@ -1466,7 +1469,6 @@ services:
       - PUID=${PUID:?err}
       - PGID=${PGID:?err}
       - TZ=${TIMEZONE:?err}
-      - DOCKER_MODS=ghcr.io/themepark-dev/theme.park:readarr
       - TP_THEME=${TP_THEME:?err}
     network_mode: "service:gluetun"
     #    ports:
@@ -1513,7 +1515,6 @@ services:
       - PUID=${PUID:?err}
       - PGID=${PGID:?err}
       - TZ=${TIMEZONE:?err}
-      - DOCKER_MODS=ghcr.io/themepark-dev/theme.park:sabnzbd
       - TP_THEME=${TP_THEME:?err}
     network_mode: "service:gluetun"
     #    ports:
@@ -1597,7 +1598,6 @@ services:
       - PUID=${PUID:?err}
       - PGID=${PGID:?err}
       - TZ=${TIMEZONE:?err}
-      - DOCKER_MODS=ghcr.io/themepark-dev/theme.park:sonarr
       - TP_THEME=${TP_THEME:?err}
     network_mode: "service:gluetun"
     #    ports:
