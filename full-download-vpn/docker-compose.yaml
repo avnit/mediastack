@@ -62,7 +62,7 @@ services:
       retries: 5
       timeout: 5s
     volumes:
-      - ${FOLDER_FOR_DATA:?err}/postgresql:/var/lib/postgresql
+      - postgres-data:/var/lib/postgresql/data
     environment:
       - TZ=${TIMEZONE:?err}
       - POSTGRES_DB=${AUTHENTIK_DATABASE:?err}
@@ -603,6 +603,7 @@ services:
   gluetun:
     image: qmcgaw/gluetun:latest
     container_name: gluetun
+    init: true
     restart: always
     cap_add:
       - NET_ADMIN
@@ -862,6 +863,7 @@ services:
   filebot:
     image: rednoah/filebot:xpra
     container_name: filebot
+    init: true
     restart: unless-stopped
     depends_on:
       gluetun:
@@ -910,6 +912,7 @@ services:
   flaresolverr:
     image: ghcr.io/flaresolverr/flaresolverr:latest
     container_name: flaresolverr
+    init: true
     restart: unless-stopped
     depends_on:
       gluetun:
@@ -1377,6 +1380,7 @@ services:
       - TZ=${TIMEZONE:?err}
       - WEBUI_PORT=${WEBUI_PORT_QBITTORRENT:?err}
       - TP_THEME=${TP_THEME:?err}
+      - DOCKER_MODS=ghcr.io/themepark-dev/theme.park:qbittorrent
     ## Do Not Change Network for qBittorrent
     ## qBittorrent MUST always use a VPN / Secure Internet connection
     network_mode: "service:gluetun"
@@ -1549,6 +1553,7 @@ services:
   seerr:
     image: ghcr.io/seerr-team/seerr:latest
     container_name: seerr
+    init: true
     restart: unless-stopped
     depends_on:
       gluetun:
@@ -1934,3 +1939,6 @@ services:
       - homepage.icon=play-circle.png
       - homepage.href=http://${LOCAL_DOCKER_IP:?err}:38000
       - homepage.description=Watch all media from Radarr and Sonarr
+
+volumes:
+  postgres-data:
