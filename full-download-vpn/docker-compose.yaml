@@ -1925,3 +1925,5 @@ services:
       - ${FOLDER_FOR_MEDIA:?err}/media/movies:/movies
     networks:
       - mediastack
+SONARR_API_KEY=***REMOVED***
+_RADARR_API_KEY=***REMOVED***
