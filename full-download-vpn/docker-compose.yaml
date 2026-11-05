@@ -1918,13 +1918,11 @@ services:
       - 8000:8000
     environment:
       - SONARR_ADDRESS=http://gluetun:8989
-      - SONARR_API_KEY= ${SONARR_API_KEY:?err}
+      - SONARR_API_KEY=${SONARR_API_KEY:-${UNPACKERR_SONARR_API_KEY:?err}}
       - RADARR_ADDRESS=http://gluetun:7878
-      - RADARR_API_KEY= ${RADARR_API_KEY:?err}
+      - RADARR_API_KEY=${RADARR_API_KEY:-${UNPACKERR_RADARR_API_KEY:?err}}
     volumes:
       - ${FOLDER_FOR_MEDIA:?err}/media/tv:/tv
       - ${FOLDER_FOR_MEDIA:?err}/media/movies:/movies
     networks:
       - mediastack
-SONARR_API_KEY=***REMOVED***
-_RADARR_API_KEY=***REMOVED***
