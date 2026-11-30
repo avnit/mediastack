@@ -376,7 +376,6 @@ services:
     - ${GLUETUN_CONTROL_PORT:?err}:${GLUETUN_CONTROL_PORT:?err}
     - ${WEBUI_PORT_BAZARR:?err}:6767
     - ${WEBUI_PORT_FILEBOT:?err}:5454
-    - ${WEBUI_PORT_JELLYFIN:?err}:8096
     - ${WEBUI_PORT_LAZYLIBRARIAN:?err}:5299
     - ${WEBUI_PORT_LIDARR:?err}:8686
     - ${WEBUI_PORT_MYLAR:?err}:8090
@@ -394,13 +393,6 @@ services:
     - ${FLARESOLVERR_PORT:?err}:8191
     - ${TDARR_SERVER_PORT:?err}:${TDARR_SERVER_PORT:?err}
     - ${WEBUI_PORT_TDARR:?err}:${WEBUI_PORT_TDARR:?err}
-    - ${WEBUI_PORT_PLEX:?err}:32400
-    - 8324:8324
-    - 32410:32410/udp
-    - 32412:32412/udp
-    - 32413:32413/udp
-    - 32414:32414/udp
-    - 32469:32469
     volumes:
     - ${FOLDER_FOR_DATA:?err}/gluetun:/gluetun
     environment:
@@ -688,10 +680,11 @@ services:
     image: lscr.io/linuxserver/jellyfin:latest
     container_name: jellyfin
     restart: unless-stopped
-    depends_on:
-      gluetun:
-        condition: service_healthy
-        restart: true
+    # Off the VPN on purpose, like Plex: a media server needs reachable ports.
+    networks:
+    - mediastack
+    ports:
+    - ${WEBUI_PORT_JELLYFIN:?err}:8096
     volumes:
     - ${FOLDER_FOR_MEDIA:?err}/media:/data/media
     - /opt/jellyfin/config:/config
@@ -711,7 +704,6 @@ services:
     - PGID=${PGID:?err}
     - UMASK=${UMASK:?err}
     - TZ=${TIMEZONE:?err}
-    network_mode: service:gluetun
     labels:
     - homepage.group=Media
     - homepage.name=Jellyfin
@@ -724,7 +716,7 @@ services:
     - traefik.http.routers.jellyfin.rule=Host(`jellyfin.${CLOUDFLARE_DNS_ZONE:?err}`)
     - traefik.http.routers.jellyfin.entrypoints=secureweb
     - traefik.http.routers.jellyfin.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
-    - traefik.http.services.jellyfin.loadbalancer.server.url=http://gluetun:8096
+    - traefik.http.services.jellyfin.loadbalancer.server.url=http://jellyfin:8096
   lazylibrarian:
     # Was scambra/lazylibrarian-calibre, which crash-looped on import:
     #   ValidIntTypes = int | bool
@@ -829,11 +821,18 @@ services:
     image: lscr.io/linuxserver/plex:latest
     container_name: plex
     restart: unless-stopped
-    depends_on:
-      gluetun:
-        condition: service_healthy
-        restart: true
-    network_mode: service:gluetun
+    # Off the VPN on purpose: NordVPN has no port forwarding, so behind gluetun
+    # Plex remote access could only relay. It now egresses on the home IP.
+    networks:
+    - mediastack
+    ports:
+    - ${WEBUI_PORT_PLEX:?err}:32400
+    - 8324:8324
+    - 32410:32410/udp
+    - 32412:32412/udp
+    - 32413:32413/udp
+    - 32414:32414/udp
+    - 32469:32469
     volumes:
     - ${FOLDER_FOR_MEDIA:?err}/media:/data/media
     - ${FOLDER_FOR_DATA:?err}/plex:/config
@@ -857,7 +856,7 @@ services:
     - traefik.http.routers.plex.rule=Host(`plex.${CLOUDFLARE_DNS_ZONE:?err}`) && PathPrefix(`/web/`)
     - traefik.http.routers.plex.entrypoints=secureweb
     - traefik.http.routers.plex.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
-    - traefik.http.services.plex.loadbalancer.server.url=http://gluetun:32400
+    - traefik.http.services.plex.loadbalancer.server.url=http://plex:32400
   portainer:
     image: portainer/portainer-ce:latest
     container_name: portainer
