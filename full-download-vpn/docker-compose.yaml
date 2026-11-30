@@ -677,7 +677,7 @@ services:
     - traefik.http.services.homarr.loadbalancer.server.scheme=http
     - traefik.http.services.homarr.loadbalancer.server.port=7575
   jellyfin:
-    image: lscr.io/linuxserver/jellyfin:latest
+    image: lscr.io/linuxserver/jellyfin:12.4ubu2604-ls61@sha256:1c60c32d1de1529cc58ea6c7879dd47f89d0d88082b085a66214243de3150b5c
     container_name: jellyfin
     restart: unless-stopped
     # Off the VPN on purpose, like Plex: a media server needs reachable ports.
