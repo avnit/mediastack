@@ -31,14 +31,6 @@ http:
         - 10.100.0.0/22
         - 127.0.0.1/32
         - 172.28.10.0/24
-    pi-root-redirect:
-      redirectRegex:
-        regex: ^https://pi\.asbblog\.com/?$
-        replacement: https://pi.asbblog.com/admin/
-    pi3-root-redirect:
-      redirectRegex:
-        regex: ^https://pi3\.asbblog\.com/?$
-        replacement: https://pi3.asbblog.com/admin/
   routers:
     lan-tools:
       rule: Host(`tools.asbblog.com`)
@@ -48,16 +40,6 @@ http:
       service: lan-tools
       middlewares:
       - authentik-forwardauth@file
-      - security-headers@file
-    lan-pi:
-      rule: Host(`pi.asbblog.com`)
-      entryPoints:
-      - secureweb
-      priority: 100
-      service: lan-pi
-      middlewares:
-      - authentik-forwardauth@file
-      - pi-root-redirect
       - security-headers@file
     lan-casaos:
       rule: Host(`casaos.asbblog.com`)
@@ -254,15 +236,6 @@ http:
       middlewares:
       - lan-and-docker
       - security-headers@file
-    lan-opnsense:
-      rule: Host(`opnsense.asbblog.com`)
-      entryPoints:
-      - secureweb
-      priority: 100
-      service: lan-opnsense
-      middlewares:
-      - authentik-forwardauth@file
-      - security-headers@file
     lan-unifi:
       rule: Host(`unifi.asbblog.com`)
       entryPoints:
@@ -421,16 +394,6 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
-    lan-pi3:
-      rule: Host(`pi3.asbblog.com`)
-      entryPoints:
-      - secureweb
-      priority: 100
-      service: lan-pi3
-      middlewares:
-      - authentik-forwardauth@file
-      - pi3-root-redirect
-      - security-headers@file
     lan-file:
       rule: Host(`file.asbblog.com`)
       entryPoints:
@@ -568,11 +531,6 @@ http:
         passHostHeader: true
         servers:
         - url: http://192.168.0.206:8081
-    lan-pi:
-      loadBalancer:
-        passHostHeader: true
-        servers:
-        - url: http://192.168.0.206
     lan-casaos:
       loadBalancer:
         passHostHeader: true
@@ -687,12 +645,6 @@ http:
         servers:
         - url: https://192.168.0.45:8006
         serversTransport: insecure-no-verify
-    lan-opnsense:
-      loadBalancer:
-        passHostHeader: true
-        servers:
-        - url: https://192.168.0.1
-        serversTransport: insecure-no-verify
     lan-unifi:
       loadBalancer:
         passHostHeader: true
@@ -778,12 +730,6 @@ http:
         passHostHeader: false
         servers:
         - url: https://192.168.0.87:5001
-        serversTransport: insecure-no-verify
-    lan-pi3:
-      loadBalancer:
-        passHostHeader: true
-        servers:
-        - url: https://192.168.0.68
         serversTransport: insecure-no-verify
     lan-file:
       loadBalancer:
