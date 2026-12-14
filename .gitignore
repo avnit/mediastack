@@ -1,0 +1,25 @@
+# Repository-wide safety net. full-download-vpn/.gitignore has the detail.
+# Every pattern here is something that was committed to this public repository
+# by accident at least once.
+
+# Environment files with credentials (templates stay tracked)
+.env
+.env-old
+.env.bak*
+*.env
+!*.env.template
+# upstream's sample env files for the archived layouts are deliberately tracked
+!archived-old-configs/**/docker-compose.env
+
+# Captured container output and pasted terminal sessions
+logs-*.txt
+logs_*.txt
+Untitled-*.txt
+
+# Certificates and keys
+acme.json
+*.pem
+*.key
+
+# Agent worktrees
+.claude/
