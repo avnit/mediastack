@@ -1,0 +1,63 @@
+# portainer - one service of the MediaStack, split out of
+# ../../full-download-vpn/docker-compose.yaml by ../split-compose.py.
+#
+# ../master-deploy.sh brings the folders up in dependency order.
+# "docker compose up -d" in this folder also works once what this service
+# needs is running: nothing
+#
+# Every folder uses the same compose project as the single-file stack
+# (COMPOSE_PROJECT_NAME in .env, otherwise the name below). Containers,
+# networks and the database volume are therefore the same ones, not copies.
+# Never add --remove-orphans to a command in this folder: to this file
+# every other service is an orphan, and the flag would remove them all.
+#
+# ../split-compose.py regenerates this file from the single-file stack and
+# overwrites anything edited here.
+name: mediastack
+
+# Bounded container logs for every service. Without this the json-file driver
+# keeps one unbounded file per container under /var/lib/docker.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+networks:
+  # Front network: Traefik and everything it routes to.
+  mediastack:
+    name: mediastack
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+      - subnet: ${DOCKER_SUBNET:?err}
+        gateway: ${DOCKER_GATEWAY:?err}
+
+services:
+  portainer:
+    image: portainer/portainer-ce:2.45.5@sha256:5511b5ce4f5d40edc4cacb639e1e901cb13483caebbe921fd8b2818bfe556d6a
+    container_name: portainer
+    logging: *default-logging
+    restart: always
+    volumes:
+    - /var/run/docker.sock:/var/run/docker.sock
+    - ${FOLDER_FOR_DATA:?err}/portainer:/data
+    ports:
+    - 127.0.0.1:${WEBUI_PORT_PORTAINER:?err}:9000
+    networks:
+    - mediastack
+    labels:
+    - homepage.group=Infrastructure
+    - homepage.name=Portainer
+    - homepage.icon=portainer.png
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:9000
+    - homepage.description=Container manager
+    - homepage.server=my-docker
+    - traefik.enable=true
+    - traefik.http.routers.portainer.service=portainer
+    - traefik.http.routers.portainer.rule=Host(`portainer.${CLOUDFLARE_DNS_ZONE:?err}`)
+    - traefik.http.routers.portainer.entrypoints=secureweb
+    - traefik.http.routers.portainer.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
+    - traefik.http.services.portainer.loadbalancer.server.scheme=http
+    - traefik.http.services.portainer.loadbalancer.server.port=9000

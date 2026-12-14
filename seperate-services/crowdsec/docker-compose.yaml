@@ -1,0 +1,77 @@
+# crowdsec - one service of the MediaStack, split out of
+# ../../full-download-vpn/docker-compose.yaml by ../split-compose.py.
+#
+# ../master-deploy.sh brings the folders up in dependency order.
+# "docker compose up -d" in this folder also works once what this service
+# needs is running: traefik (started)
+#
+# Every folder uses the same compose project as the single-file stack
+# (COMPOSE_PROJECT_NAME in .env, otherwise the name below). Containers,
+# networks and the database volume are therefore the same ones, not copies.
+# Never add --remove-orphans to a command in this folder: to this file
+# every other service is an orphan, and the flag would remove them all.
+#
+# ../split-compose.py regenerates this file from the single-file stack and
+# overwrites anything edited here.
+name: mediastack
+
+# Bounded container logs for every service. Without this the json-file driver
+# keeps one unbounded file per container under /var/lib/docker.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+networks:
+  # Front network: Traefik and everything it routes to.
+  mediastack:
+    name: mediastack
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+      - subnet: ${DOCKER_SUBNET:?err}
+        gateway: ${DOCKER_GATEWAY:?err}
+
+services:
+  crowdsec:
+    image: crowdsecurity/crowdsec:v1.8.3@sha256:37c8e8120838a18e1e27e1cd175764018143121972f3934ae801129fcc3c3c42
+    container_name: crowdsec
+    logging: *default-logging
+    restart: always
+    healthcheck:
+      test:
+      - CMD
+      - cscli
+      - lapi
+      - status
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+    - mediastack
+    user: ${PUID:?err}:${PGID:?err}
+    environment:
+    - TZ=${TIMEZONE:?err}
+    # Console enrollment (app.crowdsec.net). The image enrolls itself at start-up
+    # when ENROLL_KEY is set; blank means "skip", so the stack still starts without
+    # a key. Enrollment state persists in ${FOLDER_FOR_DATA}/crowdsec/console.yaml.
+    - ENROLL_KEY=${CROWDSEC_ENROLL_KEY:-}
+    - ENROLL_INSTANCE_NAME=${CROWDSEC_ENROLL_NAME:-mediastack}
+    ports:
+    - 127.0.0.1:${CROWDSEC_PORT:?err}:8080
+    # Needs traefik (started). depends_on cannot point into another
+    # compose file, so ../master-deploy.sh starts and waits for it instead.
+    volumes:
+    - ${FOLDER_FOR_DATA:?err}/crowdsec:/etc/crowdsec
+    - ${FOLDER_FOR_DATA:?err}/crowdsec/data:/var/lib/crowdsec/data/
+    - ${FOLDER_FOR_DATA:?err}/logs:/logs:ro
+    labels:
+    - homepage.group=Security
+    - homepage.name=CrowdSec
+    - homepage.icon=crowdsec.png
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:9080
+    - homepage.description=Intrusion prevention
+    - homepage.server=my-docker

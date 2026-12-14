@@ -1,0 +1,61 @@
+# playarr - one service of the MediaStack, split out of
+# ../../full-download-vpn/docker-compose.yaml by ../split-compose.py.
+#
+# ../master-deploy.sh brings the folders up in dependency order.
+# "docker compose up -d" in this folder also works once what this service
+# needs is running: nothing
+#
+# Every folder uses the same compose project as the single-file stack
+# (COMPOSE_PROJECT_NAME in .env, otherwise the name below). Containers,
+# networks and the database volume are therefore the same ones, not copies.
+# Never add --remove-orphans to a command in this folder: to this file
+# every other service is an orphan, and the flag would remove them all.
+#
+# ../split-compose.py regenerates this file from the single-file stack and
+# overwrites anything edited here.
+name: mediastack
+
+# Bounded container logs for every service. Without this the json-file driver
+# keeps one unbounded file per container under /var/lib/docker.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+networks:
+  # Front network: Traefik and everything it routes to.
+  mediastack:
+    name: mediastack
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+      - subnet: ${DOCKER_SUBNET:?err}
+        gateway: ${DOCKER_GATEWAY:?err}
+
+services:
+  playarr:
+    container_name: playarr
+    logging: *default-logging
+    image: ghcr.io/dylanblokhuis/playarr-server:master@sha256:0524406cd21a859d0ddf72f8c2a0f443a5a0ff5c6b681b73a8bf9097ef00f7e5
+    restart: unless-stopped
+    ports:
+    - 127.0.0.1:38000:8000
+    environment:
+    - SONARR_ADDRESS=http://gluetun:8989
+    - SONARR_API_KEY=${UNPACKERR_SONARR_API_KEY:-}
+    - RADARR_ADDRESS=http://gluetun:7878
+    - RADARR_API_KEY=${UNPACKERR_RADARR_API_KEY:-}
+    volumes:
+    - ${FOLDER_FOR_MEDIA:?err}/media/tv:/tv
+    - ${FOLDER_FOR_MEDIA:?err}/media/movies:/movies
+    networks:
+    - mediastack
+    labels:
+    - homepage.group=Arr Apps
+    - homepage.name=Playarr
+    - homepage.icon=readarr.png
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:38000
+    - homepage.description=Media player manager
+    - homepage.server=my-docker

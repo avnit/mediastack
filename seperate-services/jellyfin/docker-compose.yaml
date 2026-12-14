@@ -1,0 +1,84 @@
+# jellyfin - one service of the MediaStack, split out of
+# ../../full-download-vpn/docker-compose.yaml by ../split-compose.py.
+#
+# ../master-deploy.sh brings the folders up in dependency order.
+# "docker compose up -d" in this folder also works once what this service
+# needs is running: nothing
+#
+# Every folder uses the same compose project as the single-file stack
+# (COMPOSE_PROJECT_NAME in .env, otherwise the name below). Containers,
+# networks and the database volume are therefore the same ones, not copies.
+# Never add --remove-orphans to a command in this folder: to this file
+# every other service is an orphan, and the flag would remove them all.
+#
+# ../split-compose.py regenerates this file from the single-file stack and
+# overwrites anything edited here.
+name: mediastack
+
+# Bounded container logs for every service. Without this the json-file driver
+# keeps one unbounded file per container under /var/lib/docker.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+networks:
+  # Front network: Traefik and everything it routes to.
+  mediastack:
+    name: mediastack
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+      - subnet: ${DOCKER_SUBNET:?err}
+        gateway: ${DOCKER_GATEWAY:?err}
+
+services:
+  jellyfin:
+    image: lscr.io/linuxserver/jellyfin:12.4ubu2604-ls61@sha256:1c60c32d1de1529cc58ea6c7879dd47f89d0d88082b085a66214243de3150b5c
+    container_name: jellyfin
+    logging: *default-logging
+    restart: unless-stopped
+    # Off the VPN on purpose, like Plex: a media server needs reachable ports.
+    networks:
+    - mediastack
+    ports:
+    - ${WEBUI_PORT_JELLYFIN:?err}:8096
+    volumes:
+    - ${FOLDER_FOR_MEDIA:?err}/media:/data/media
+    # The next two, plus qBittorrent's and Whisparr's /config and Traefik's
+    # /letsencrypt, are outside FOLDER_FOR_DATA for historical reasons. They
+    # are variables so restart.sh can create them and list them as part of
+    # the backup set; the defaults are the paths already in use, so nothing
+    # moves. See "Host paths outside FOLDER_FOR_DATA" in .env.template.
+    - ${JELLYFIN_CONFIG_DIR:-/opt/jellyfin/config}:/config
+    # system.xml stores absolute CachePath/MetadataPath under /shared/media/data
+    # from when Jellyfin ran on the host network. Mount that path through at the
+    # same location so those paths resolve; without it Jellyfin tries to mkdir
+    # /shared at the container root and dies with UnauthorizedAccessException.
+    - ${JELLYFIN_LEGACY_DATA_DIR:-/shared/media/data/jellyfin}:${JELLYFIN_LEGACY_DATA_DIR:-/shared/media/data/jellyfin}
+    # Several libraries (Movies, Shows, Music, xMovies) also point at host paths
+    # from the same host-network era: downloads/{radarr,tv-sonarr,lidarr,
+    # tv-whisparr,whisparr} and md/radarr. Mount those through at identical paths
+    # so the library scans find them instead of silently skipping the folders.
+    - ${FOLDER_FOR_MEDIA:?err}/downloads:${FOLDER_FOR_MEDIA:?err}/downloads
+    - ${FOLDER_FOR_MEDIA:?err}/radarr:${FOLDER_FOR_MEDIA:?err}/radarr
+    environment:
+    - PUID=${PUID:?err}
+    - PGID=${PGID:?err}
+    - UMASK=${UMASK:?err}
+    - TZ=${TIMEZONE:?err}
+    labels:
+    - homepage.group=Media
+    - homepage.name=Jellyfin
+    - homepage.icon=jellyfin.png
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:8096
+    - homepage.description=Media server
+    - homepage.server=my-docker
+    - traefik.enable=true
+    - traefik.http.routers.jellyfin.service=jellyfin
+    - traefik.http.routers.jellyfin.rule=Host(`jellyfin.${CLOUDFLARE_DNS_ZONE:?err}`)
+    - traefik.http.routers.jellyfin.entrypoints=secureweb
+    - traefik.http.routers.jellyfin.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
+    - traefik.http.services.jellyfin.loadbalancer.server.url=http://jellyfin:8096

@@ -1,0 +1,78 @@
+# plex - one service of the MediaStack, split out of
+# ../../full-download-vpn/docker-compose.yaml by ../split-compose.py.
+#
+# ../master-deploy.sh brings the folders up in dependency order.
+# "docker compose up -d" in this folder also works once what this service
+# needs is running: nothing
+#
+# Every folder uses the same compose project as the single-file stack
+# (COMPOSE_PROJECT_NAME in .env, otherwise the name below). Containers,
+# networks and the database volume are therefore the same ones, not copies.
+# Never add --remove-orphans to a command in this folder: to this file
+# every other service is an orphan, and the flag would remove them all.
+#
+# ../split-compose.py regenerates this file from the single-file stack and
+# overwrites anything edited here.
+name: mediastack
+
+# Bounded container logs for every service. Without this the json-file driver
+# keeps one unbounded file per container under /var/lib/docker.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+networks:
+  # Front network: Traefik and everything it routes to.
+  mediastack:
+    name: mediastack
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+      - subnet: ${DOCKER_SUBNET:?err}
+        gateway: ${DOCKER_GATEWAY:?err}
+
+services:
+  plex:
+    image: lscr.io/linuxserver/plex:version-1.43.6.11212-fa660d0cd@sha256:45555824a9d1559dea24d68a41fa2feed4dfccd584a87314530add33585451ea
+    container_name: plex
+    logging: *default-logging
+    restart: unless-stopped
+    # Off the VPN on purpose: NordVPN has no port forwarding, so behind gluetun
+    # Plex remote access could only relay. It now egresses on the home IP.
+    networks:
+    - mediastack
+    ports:
+    - ${WEBUI_PORT_PLEX:?err}:32400
+    - 8324:8324
+    - 32410:32410/udp
+    - 32412:32412/udp
+    - 32413:32413/udp
+    - 32414:32414/udp
+    - 32469:32469
+    volumes:
+    - ${FOLDER_FOR_MEDIA:?err}/media:/data/media
+    - ${FOLDER_FOR_DATA:?err}/plex:/config
+    environment:
+    - PUID=${PUID:?err}
+    - PGID=${PGID:?err}
+    - UMASK=${UMASK:?err}
+    - TZ=${TIMEZONE:?err}
+    - VERSION=docker
+    - PLEX_CLAIM=${PLEX_CLAIM}
+    - ADVERTISE_IP=https://plex.${CLOUDFLARE_DNS_ZONE:?err}:443/
+    labels:
+    - homepage.group=Media
+    - homepage.name=Plex
+    - homepage.icon=plex.png
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:32400/web
+    - homepage.description=Media server
+    - homepage.server=my-docker
+    - traefik.enable=true
+    - traefik.http.routers.plex.service=plex
+    - traefik.http.routers.plex.rule=Host(`plex.${CLOUDFLARE_DNS_ZONE:?err}`) && PathPrefix(`/web/`)
+    - traefik.http.routers.plex.entrypoints=secureweb
+    - traefik.http.routers.plex.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
+    - traefik.http.services.plex.loadbalancer.server.url=http://plex:32400
