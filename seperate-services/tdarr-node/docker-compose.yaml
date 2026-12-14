@@ -1,0 +1,54 @@
+# tdarr-node - one service of the MediaStack, split out of
+# ../../full-download-vpn/docker-compose.yaml by ../split-compose.py.
+#
+# ../master-deploy.sh brings the folders up in dependency order.
+# "docker compose up -d" in this folder also works once what this service
+# needs is running: gluetun (healthy)
+#
+# Every folder uses the same compose project as the single-file stack
+# (COMPOSE_PROJECT_NAME in .env, otherwise the name below). Containers,
+# networks and the database volume are therefore the same ones, not copies.
+# Never add --remove-orphans to a command in this folder: to this file
+# every other service is an orphan, and the flag would remove them all.
+#
+# ../split-compose.py regenerates this file from the single-file stack and
+# overwrites anything edited here.
+name: mediastack
+
+# Bounded container logs for every service. Without this the json-file driver
+# keeps one unbounded file per container under /var/lib/docker.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  tdarr-node:
+    image: ghcr.io/haveagitgat/tdarr_node:3.13.00@sha256:7d0c749d6e96ae11038c2e01b0f8b5816404038501a57a7be963f48f37a17a63
+    labels:
+    - homepage.group=Media
+    - homepage.name=Tdarr Node
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:8266
+    - homepage.icon=tdarr.png
+    - homepage.description=Tdarr transcoding node
+    - homepage.server=my-docker
+    container_name: tdarr-node
+    logging: *default-logging
+    restart: unless-stopped
+    # Needs gluetun (healthy). depends_on cannot point into another
+    # compose file, so ../master-deploy.sh starts and waits for it instead.
+    volumes:
+    - ${FOLDER_FOR_MEDIA:?err}/media:/data
+    - ${FOLDER_FOR_DATA:?err}/tdarr/configs:/app/configs
+    - ${FOLDER_FOR_DATA:?err}/tdarr/logs:/app/logs
+    - ${FOLDER_FOR_DATA:?err}/tdarr-node:/temp
+    environment:
+    - PUID=${PUID:?err}
+    - PGID=${PGID:?err}
+    - UMASK=${UMASK:?err}
+    - TZ=${TIMEZONE:?err}
+    - nodeID=Tdarr_Node_1
+    - serverIP=localhost
+    - serverPort=${TDARR_SERVER_PORT:?err}
+    network_mode: container:gluetun  # service:gluetun in the single-file stack

@@ -1,0 +1,98 @@
+# authentik - one service of the MediaStack, split out of
+# ../../full-download-vpn/docker-compose.yaml by ../split-compose.py.
+#
+# ../master-deploy.sh brings the folders up in dependency order.
+# "docker compose up -d" in this folder also works once what this service
+# needs is running: postgresql (healthy), valkey (healthy)
+#
+# Every folder uses the same compose project as the single-file stack
+# (COMPOSE_PROJECT_NAME in .env, otherwise the name below). Containers,
+# networks and the database volume are therefore the same ones, not copies.
+# Never add --remove-orphans to a command in this folder: to this file
+# every other service is an orphan, and the flag would remove them all.
+#
+# ../split-compose.py regenerates this file from the single-file stack and
+# overwrites anything edited here.
+name: mediastack
+
+# Bounded container logs for every service. Without this the json-file driver
+# keeps one unbounded file per container under /var/lib/docker.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+networks:
+  # Front network: Traefik and everything it routes to.
+  mediastack:
+    name: mediastack
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+      - subnet: ${DOCKER_SUBNET:?err}
+        gateway: ${DOCKER_GATEWAY:?err}
+  # PostgreSQL and Valkey live here, with only the services that use them
+  # (Authentik, Guacamole). The download clients, *arr apps and browser
+  # containers on the front network cannot reach it.
+  mediastack-data:
+    name: mediastack-data
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+      - subnet: ${DOCKER_DATA_SUBNET:-172.28.11.0/24}
+
+services:
+  authentik:
+    image: ghcr.io/goauthentik/server:${AUTHENTIK_VERSION:?err}
+    container_name: authentik
+    logging: *default-logging
+    restart: unless-stopped
+    networks:
+    - mediastack
+    - mediastack-data
+    user: ${PUID:?err}:${PGID:?err}
+    command: server
+    environment:
+    - TZ=${TIMEZONE:?err}
+    - AUTHENTIK_LOG_LEVEL=info
+    - AUTHENTIK_SECRET_KEY=${AUTHENTIK_SECRET_KEY:?err}
+    - AUTHENTIK_REDIS__HOST=valkey
+    - AUTHENTIK_POSTGRESQL__HOST=postgresql
+    - AUTHENTIK_POSTGRESQL__NAME=${AUTHENTIK_DATABASE:?err}
+    - AUTHENTIK_POSTGRESQL__USER=${POSTGRESQL_USERNAME:?err}
+    - AUTHENTIK_POSTGRESQL__PASSWORD=${POSTGRESQL_PASSWORD:?err}
+    - AUTHENTIK_ERROR_REPORTING__ENABLED=${AUTHENTIK_ERROR_REPORTING__ENABLED:?err}
+    - AUTHENTIK_EMAIL__HOST=${EMAIL_SERVER_HOST}
+    - AUTHENTIK_EMAIL__PORT=${EMAIL_SERVER_PORT}
+    - AUTHENTIK_EMAIL__USERNAME=${EMAIL_ADDRESS}
+    - AUTHENTIK_EMAIL__PASSWORD=${EMAIL_PASSWORD}
+    - AUTHENTIK_EMAIL__USE_TLS=${EMAIL_TLS}
+    - AUTHENTIK_EMAIL__USE_SSL=${EMAIL_SSL}
+    - AUTHENTIK_EMAIL__FROM=${EMAIL_SENDER}
+    - AUTHENTIK_EMAIL__TIMEOUT=10
+    volumes:
+    - ${FOLDER_FOR_DATA:?err}/authentik/media:/media
+    - ${FOLDER_FOR_DATA:?err}/authentik/templates:/templates
+    # Plain-HTTP side door to the identity provider. Loopback unless
+    # APP_BIND_IP says otherwise; everyone else uses https://auth.<zone>.
+    ports:
+    - ${APP_BIND_IP:-127.0.0.1}:${WEBUI_PORT_AUTHENTIK:?err}:9000
+    # Needs postgresql (healthy), valkey (healthy). depends_on cannot point into another
+    # compose file, so ../master-deploy.sh starts and waits for it instead.
+    labels:
+    - homepage.group=Security
+    - homepage.name=Authentik
+    - homepage.icon=authentik.png
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:6080
+    - homepage.description=Identity provider
+    - homepage.server=my-docker
+    - traefik.enable=true
+    - traefik.http.routers.authentik.service=authentik
+    - traefik.http.routers.authentik.rule=Host(`auth.${CLOUDFLARE_DNS_ZONE:?err}`)
+    - traefik.http.routers.authentik.entrypoints=secureweb
+    - traefik.http.routers.authentik.middlewares=security-headers@file,traefik-bouncer@file
+    - traefik.http.services.authentik.loadbalancer.server.scheme=http
+    - traefik.http.services.authentik.loadbalancer.server.port=9000

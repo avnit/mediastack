@@ -1,0 +1,99 @@
+# open-webui - one service of the MediaStack, split out of
+# ../../full-download-vpn/docker-compose.yaml by ../split-compose.py.
+#
+# ../master-deploy.sh brings the folders up in dependency order.
+# "docker compose up -d" in this folder also works once what this service
+# needs is running: nothing
+#
+# Every folder uses the same compose project as the single-file stack
+# (COMPOSE_PROJECT_NAME in .env, otherwise the name below). Containers,
+# networks and the database volume are therefore the same ones, not copies.
+# Never add --remove-orphans to a command in this folder: to this file
+# every other service is an orphan, and the flag would remove them all.
+#
+# ../split-compose.py regenerates this file from the single-file stack and
+# overwrites anything edited here.
+name: mediastack
+
+# Bounded container logs for every service. Without this the json-file driver
+# keeps one unbounded file per container under /var/lib/docker.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+networks:
+  # Front network: Traefik and everything it routes to.
+  mediastack:
+    name: mediastack
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+      - subnet: ${DOCKER_SUBNET:?err}
+        gateway: ${DOCKER_GATEWAY:?err}
+
+services:
+  open-webui:
+    # Current Open WebUI, replacing the Feb-2024 "ollama-webui" build that ran on
+    # unraid (.95:8087). Talks to Ollama through the NVPAIR relay on pve7
+    # (192.168.0.160:11436), whose nginx allowlist and PVE firewall admit .17.
+    # Has its own accounts (first sign-up becomes admin). LAN route is lan-openwebui
+    # in traefik-internal.yaml (lan-and-docker); the tunnel route for
+    # openwebui.<zone> is gated by cloudflare Access and points at .17:8087.
+    image: ghcr.io/open-webui/open-webui:main@sha256:e395a16445712837b23b3ac3a23b9c02040a06b0db9fb6a5b95e68893ee5ee6c
+    container_name: open-webui
+    logging: *default-logging
+    restart: unless-stopped
+    networks:
+    - mediastack
+    # On the LAN address, not loopback, because the Cloudflare tunnel's
+    # openwebui route points at this port (see the comment above).
+    ports:
+    - ${LOCAL_DOCKER_IP:?err}:${WEBUI_PORT_OPENWEBUI:?err}:8080
+    environment:
+    - TZ=${TIMEZONE:?err}
+    - OLLAMA_BASE_URL=${OPENWEBUI_OLLAMA_URL:-http://192.168.0.160:11436}
+    - WEBUI_URL=https://openwebui.${CLOUDFLARE_DNS_ZONE:?err}
+    # Pin the key that signs sessions and encrypts MFA/OAuth secrets. Unset,
+    # start.sh writes a random one to /app/backend/.webui_secret_key, OUTSIDE
+    # the data volume, so every recreate minted a new key; stored TOTP secrets
+    # then fail to decrypt and the container refuses to start (2026-11-09).
+    - WEBUI_SECRET_KEY=${OPENWEBUI_SECRET_KEY:?err}
+    # Native Authentik OIDC (fix-openwebui-oidc.py), not forward-auth: API
+    # clients and the websocket never hold an Authentik cookie. The local login
+    # stays; the Authentik button appears next to it. Secret in .env only.
+    # Local self-registration needs no setting here: Open WebUI switches
+    # "Enable New Sign Ups" off by itself once the first account (the admin)
+    # exists. With DEFAULT_USER_ROLE=user below, do not switch it back on in
+    # Admin Panel > Settings > General: anyone who could load the login page
+    # could then create an active account without going through Authentik.
+    - ENABLE_OAUTH_SIGNUP=true
+    # Authentik membership is the gate: new sign-ups get "user" instead of
+    # "pending". Open WebUI persists this after first boot; change it later in
+    # Admin Panel > Settings > General, not here.
+    - DEFAULT_USER_ROLE=user
+    - OAUTH_MERGE_ACCOUNTS_BY_EMAIL=true
+    - OAUTH_PROVIDER_NAME=authentik
+    - OAUTH_CLIENT_ID=open-webui
+    - OAUTH_CLIENT_SECRET=${OPENWEBUI_OIDC_SECRET:?err}
+    - OPENID_PROVIDER_URL=https://auth.${CLOUDFLARE_DNS_ZONE:?err}/application/o/openwebui/.well-known/openid-configuration
+    - OAUTH_SCOPES=openid email profile
+    volumes:
+    - ${FOLDER_FOR_DATA:?err}/open-webui:/app/backend/data
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - curl -fsS http://127.0.0.1:8080/health || exit 1
+      start_period: 90s
+      interval: 30s
+      retries: 5
+      timeout: 10s
+    labels:
+    - homepage.group=AI
+    - homepage.name=Open WebUI
+    - homepage.icon=open-webui.png
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:8087
+    - homepage.description=Chat UI for Ollama on pve7
+    - homepage.server=my-docker

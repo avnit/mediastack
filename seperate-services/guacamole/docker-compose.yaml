@@ -1,0 +1,89 @@
+# guacamole - one service of the MediaStack, split out of
+# ../../full-download-vpn/docker-compose.yaml by ../split-compose.py.
+#
+# ../master-deploy.sh brings the folders up in dependency order.
+# "docker compose up -d" in this folder also works once what this service
+# needs is running: postgresql (healthy)
+#
+# Every folder uses the same compose project as the single-file stack
+# (COMPOSE_PROJECT_NAME in .env, otherwise the name below). Containers,
+# networks and the database volume are therefore the same ones, not copies.
+# Never add --remove-orphans to a command in this folder: to this file
+# every other service is an orphan, and the flag would remove them all.
+#
+# ../split-compose.py regenerates this file from the single-file stack and
+# overwrites anything edited here.
+name: mediastack
+
+# Bounded container logs for every service. Without this the json-file driver
+# keeps one unbounded file per container under /var/lib/docker.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+networks:
+  # Front network: Traefik and everything it routes to.
+  mediastack:
+    name: mediastack
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+      - subnet: ${DOCKER_SUBNET:?err}
+        gateway: ${DOCKER_GATEWAY:?err}
+  # PostgreSQL and Valkey live here, with only the services that use them
+  # (Authentik, Guacamole). The download clients, *arr apps and browser
+  # containers on the front network cannot reach it.
+  mediastack-data:
+    name: mediastack-data
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+      - subnet: ${DOCKER_DATA_SUBNET:-172.28.11.0/24}
+
+services:
+  guacamole:
+    image: guacamole/guacamole:latest@sha256:c3499c2c4112d6e2b2cc23cae0b9df22a16143e3e6300973c5abc66a81355444
+    container_name: guacamole
+    logging: *default-logging
+    restart: unless-stopped
+    user: ${PUID:?err}:${PGID:?err}
+    # Needs postgresql (healthy). depends_on cannot point into another
+    # compose file, so ../master-deploy.sh starts and waits for it instead.
+    networks:
+    - mediastack
+    - mediastack-data
+    ports:
+    - 127.0.0.1:${WEBUI_PORT_GUACAMOLE:?err}:8080
+    environment:
+    - TZ=${TIMEZONE:?err}
+    - WEBAPP_CONTEXT=ROOT
+    - GUACD_HOSTNAME=guacd
+    - POSTGRESQL_HOSTNAME=postgresql
+    # The port PostgreSQL listens on inside its container. POSTGRESQL_PORT is
+    # the HOST side of the published port and must not be used here.
+    - POSTGRESQL_PORT=5432
+    - POSTGRESQL_DATABASE=${GUACAMOLE_DATABASE:?err}
+    # Guacamole's own, non-superuser role when GUACAMOLE_DB_USERNAME /
+    # GUACAMOLE_DB_PASSWORD are set (create it with
+    # ./create_guacamole_database.sh). Unset, it falls back to the shared
+    # superuser so an existing deployment keeps working unchanged.
+    - POSTGRESQL_USER=${GUACAMOLE_DB_USERNAME:-${POSTGRESQL_USERNAME:?err}}
+    - POSTGRESQL_PASSWORD=${GUACAMOLE_DB_PASSWORD:-${POSTGRESQL_PASSWORD:?err}}
+    labels:
+    - homepage.group=Remote Access
+    - homepage.name=Guacamole
+    - homepage.icon=guacamole.png
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:9200
+    - homepage.description=Remote desktop gateway
+    - homepage.server=my-docker
+    - traefik.enable=true
+    - traefik.http.routers.guacamole.service=guacamole
+    - traefik.http.routers.guacamole.rule=Host(`guacamole.${CLOUDFLARE_DNS_ZONE:?err}`)
+    - traefik.http.routers.guacamole.entrypoints=secureweb
+    - traefik.http.routers.guacamole.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
+    - traefik.http.services.guacamole.loadbalancer.server.scheme=http
+    - traefik.http.services.guacamole.loadbalancer.server.port=8080

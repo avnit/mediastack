@@ -1,0 +1,69 @@
+# socket-proxy - one service of the MediaStack, split out of
+# ../../full-download-vpn/docker-compose.yaml by ../split-compose.py.
+#
+# ../master-deploy.sh brings the folders up in dependency order.
+# "docker compose up -d" in this folder also works once what this service
+# needs is running: nothing
+#
+# Every folder uses the same compose project as the single-file stack
+# (COMPOSE_PROJECT_NAME in .env, otherwise the name below). Containers,
+# networks and the database volume are therefore the same ones, not copies.
+# Never add --remove-orphans to a command in this folder: to this file
+# every other service is an orphan, and the flag would remove them all.
+#
+# ../split-compose.py regenerates this file from the single-file stack and
+# overwrites anything edited here.
+name: mediastack
+
+# Bounded container logs for every service. Without this the json-file driver
+# keeps one unbounded file per container under /var/lib/docker.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+networks:
+  # Docker API, read-only, through socket-proxy. "internal" means no route
+  # out and no published ports; only the three consumers below are attached.
+  mediastack-socket:
+    name: mediastack-socket
+    driver: bridge
+    internal: true
+    ipam:
+      driver: default
+      config:
+      - subnet: ${DOCKER_SOCKET_SUBNET:-172.28.12.0/24}
+
+services:
+  socket-proxy:
+    # The only container that mounts the Docker socket besides Portainer.
+    # A ":ro" bind mount protects the socket FILE, not the API behind it, so
+    # every container that mounted it directly was root-equivalent on the host.
+    # This proxy answers the read-only endpoints Traefik, Homarr and the status
+    # page need (container list / inspect / events) and refuses everything
+    # else: POST=0 blocks create, start, stop and exec outright.
+    #
+    # Note: container inspect includes each container's environment, so the
+    # three consumers can still read other services' env values. That is far
+    # less than the full API, but it is not nothing.
+    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109@sha256:0d164a964d46a6981b97fd82809175f7348720f43db7b54856aebbfbfb3c35f2
+    container_name: socket-proxy
+    logging: *default-logging
+    restart: unless-stopped
+    networks:
+    - mediastack-socket
+    read_only: true
+    tmpfs:
+    - /run
+    security_opt:
+    - no-new-privileges:true
+    environment:
+    - CONTAINERS=1
+    - NETWORKS=1
+    - EVENTS=1
+    - PING=1
+    - VERSION=1
+    - POST=0
+    volumes:
+    - /var/run/docker.sock:/var/run/docker.sock:ro
