@@ -57,7 +57,7 @@ services:
     - homepage.group=Remote Access
     - homepage.name=Guacamole
     - homepage.icon=guacamole.png
-    - homepage.href=http://192.168.0.17:9200
+    - homepage.href=https://guacamole.asbblog.com
     - homepage.description=Remote desktop gateway
     - homepage.server=my-docker
     - traefik.enable=true
@@ -212,7 +212,7 @@ services:
     - homepage.group=Security
     - homepage.name=Traefik
     - homepage.icon=traefik.png
-    - homepage.href=http://192.168.0.17:8080
+    - homepage.href=https://traefik.asbblog.com
     - homepage.description=Reverse proxy
     - homepage.server=my-docker
     - traefik.enable=true
@@ -276,7 +276,6 @@ services:
     - homepage.group=Security
     - homepage.name=CrowdSec
     - homepage.icon=crowdsec.png
-    - homepage.href=http://192.168.0.17:9080
     - homepage.description=Intrusion prevention
     - homepage.server=my-docker
   prometheus:
@@ -299,7 +298,7 @@ services:
     - homepage.group=Monitoring
     - homepage.name=Prometheus
     - homepage.icon=prometheus.png
-    - homepage.href=http://192.168.0.17:9090
+    - homepage.href=https://prometheus.asbblog.com
     - homepage.description=Metrics database
     - homepage.server=my-docker
     - traefik.enable=true
@@ -329,7 +328,7 @@ services:
     - homepage.group=Monitoring
     - homepage.name=Grafana
     - homepage.icon=grafana.png
-    - homepage.href=http://192.168.0.17:3800
+    - homepage.href=https://grafana.asbblog.com
     - homepage.description=Metrics dashboards
     - homepage.server=my-docker
     - traefik.enable=true
@@ -361,7 +360,7 @@ services:
     - TS_AUTHKEY=${TAILSCALE_AUTHKEY:?err}
     - TS_EXTRA_ARGS=--hostname=exit-node --advertise-exit-node --advertise-routes=${LOCAL_SUBNET:?err},${DOCKER_SUBNET:?err}
   gluetun:
-    image: qmcgaw/gluetun:v3.41.1
+    image: qmcgaw/gluetun:v3
     container_name: gluetun
     init: true
     restart: always
@@ -492,7 +491,7 @@ services:
     - homepage.group=Remote Access
     - homepage.name=Chromium
     - homepage.icon=chromium.png
-    - homepage.href=http://192.168.0.17:3650
+    - homepage.href=https://chromium.asbblog.com
     - homepage.description=Cloud browser
     - homepage.server=my-docker
     - traefik.enable=true
@@ -537,7 +536,7 @@ services:
     - homepage.group=Infrastructure
     - homepage.name=DDNS Updater
     - homepage.icon=ddns-updater.png
-    - homepage.href=http://192.168.0.17:8310
+    - homepage.href=https://ddns-updater.asbblog.com
     - homepage.description=Dynamic DNS
     - homepage.server=my-docker
     - traefik.enable=true
@@ -625,7 +624,7 @@ services:
     labels:
     - homepage.group=Dashboard
     - homepage.name=Heimdall
-    - homepage.href=http://192.168.0.17:2080
+    - homepage.href=https://heimdall.asbblog.com
     - homepage.icon=heimdall.png
     - homepage.description=Application dashboard
     - homepage.server=my-docker
@@ -665,7 +664,7 @@ services:
     labels:
     - homepage.group=Dashboard
     - homepage.name=Homarr
-    - homepage.href=http://192.168.0.17:3200
+    - homepage.href=https://homarr.asbblog.com
     - homepage.icon=homarr.png
     - homepage.description=Home dashboard
     - homepage.server=my-docker
@@ -677,7 +676,7 @@ services:
     - traefik.http.services.homarr.loadbalancer.server.scheme=http
     - traefik.http.services.homarr.loadbalancer.server.port=7575
   jellyfin:
-    image: lscr.io/linuxserver/jellyfin:12.4ubu2604-ls61@sha256:1c60c32d1de1529cc58ea6c7879dd47f89d0d88082b085a66214243de3150b5c
+    image: lscr.io/linuxserver/jellyfin:latest
     container_name: jellyfin
     restart: unless-stopped
     # Off the VPN on purpose, like Plex: a media server needs reachable ports.
@@ -872,7 +871,7 @@ services:
     - homepage.group=Infrastructure
     - homepage.name=Portainer
     - homepage.icon=portainer.png
-    - homepage.href=http://192.168.0.17:9000
+    - homepage.href=https://portainer.asbblog.com
     - homepage.description=Container manager
     - homepage.server=my-docker
     - traefik.enable=true
@@ -1276,7 +1275,6 @@ services:
     labels:
     - homepage.group=Downloads
     - homepage.name=Unpackerr
-    - homepage.href=http://192.168.0.17:5656
     - homepage.icon=unpackerr.png
     - homepage.description=Archive unpacker
     - homepage.server=my-docker
@@ -1454,7 +1452,6 @@ services:
     - homepage.group=Arr Apps
     - homepage.name=Playarr
     - homepage.icon=readarr.png
-    - homepage.href=http://192.168.0.17:38000
     - homepage.description=Media player manager
     - homepage.server=my-docker
 volumes:
