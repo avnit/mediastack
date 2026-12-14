@@ -34,7 +34,14 @@ jobs:
         run: python .github/scripts/validate.py
 
       - name: ShellCheck (errors only)
-        run: shellcheck --severity=error full-download-vpn/*.sh
+        run: shellcheck --severity=error full-download-vpn/*.sh seperate-services/*.sh
+
+      # seperate-services/ is a per-service copy of the compose file. A
+      # difference may be deliberate, so this warns instead of failing.
+      - name: seperate-services in step with the single file (warning only)
+        run: |
+          python seperate-services/split-compose.py --check || \
+            echo "::warning title=seperate-services::The folders differ from full-download-vpn/docker-compose.yaml. Run seperate-services/split-compose.py to regenerate them."
 
       - name: Secret scan (working tree)
         env:
