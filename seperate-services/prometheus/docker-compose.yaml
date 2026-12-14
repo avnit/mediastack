@@ -1,0 +1,68 @@
+# prometheus - one service of the MediaStack, split out of
+# ../../full-download-vpn/docker-compose.yaml by ../split-compose.py.
+#
+# ../master-deploy.sh brings the folders up in dependency order.
+# "docker compose up -d" in this folder also works once what this service
+# needs is running: crowdsec (started)
+#
+# Every folder uses the same compose project as the single-file stack
+# (COMPOSE_PROJECT_NAME in .env, otherwise the name below). Containers,
+# networks and the database volume are therefore the same ones, not copies.
+# Never add --remove-orphans to a command in this folder: to this file
+# every other service is an orphan, and the flag would remove them all.
+#
+# ../split-compose.py regenerates this file from the single-file stack and
+# overwrites anything edited here.
+name: mediastack
+
+# Bounded container logs for every service. Without this the json-file driver
+# keeps one unbounded file per container under /var/lib/docker.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+networks:
+  # Front network: Traefik and everything it routes to.
+  mediastack:
+    name: mediastack
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+      - subnet: ${DOCKER_SUBNET:?err}
+        gateway: ${DOCKER_GATEWAY:?err}
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    container_name: prometheus
+    logging: *default-logging
+    restart: unless-stopped
+    user: ${PUID:?err}:${PGID:?err}
+    networks:
+    - mediastack
+    # Needs crowdsec (started). depends_on cannot point into another
+    # compose file, so ../master-deploy.sh starts and waits for it instead.
+    ports:
+    - 127.0.0.1:${WEBUI_PORT_PROMETHEUS:?err}:9090
+    volumes:
+    - ${FOLDER_FOR_DATA:?err}/prometheus:/prometheus
+    - ${FOLDER_FOR_DATA:?err}/prometheus-config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    environment:
+    - TZ=${TIMEZONE:?err}
+    labels:
+    - homepage.group=Monitoring
+    - homepage.name=Prometheus
+    - homepage.icon=prometheus.png
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:9090
+    - homepage.description=Metrics database
+    - homepage.server=my-docker
+    - traefik.enable=true
+    - traefik.http.routers.prometheus.service=prometheus
+    - traefik.http.routers.prometheus.rule=Host(`prometheus.${CLOUDFLARE_DNS_ZONE:?err}`)
+    - traefik.http.routers.prometheus.entrypoints=secureweb
+    - traefik.http.routers.prometheus.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
+    - traefik.http.services.prometheus.loadbalancer.server.scheme=http
+    - traefik.http.services.prometheus.loadbalancer.server.port=9090

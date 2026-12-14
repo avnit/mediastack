@@ -1,0 +1,55 @@
+# whisparr - one service of the MediaStack, split out of
+# ../../full-download-vpn/docker-compose.yaml by ../split-compose.py.
+#
+# ../master-deploy.sh brings the folders up in dependency order.
+# "docker compose up -d" in this folder also works once what this service
+# needs is running: gluetun (healthy)
+#
+# Every folder uses the same compose project as the single-file stack
+# (COMPOSE_PROJECT_NAME in .env, otherwise the name below). Containers,
+# networks and the database volume are therefore the same ones, not copies.
+# Never add --remove-orphans to a command in this folder: to this file
+# every other service is an orphan, and the flag would remove them all.
+#
+# ../split-compose.py regenerates this file from the single-file stack and
+# overwrites anything edited here.
+name: mediastack
+
+# Bounded container logs for every service. Without this the json-file driver
+# keeps one unbounded file per container under /var/lib/docker.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  whisparr:
+    image: ghcr.io/hotio/whisparr:nightly-2.0.0.2130@sha256:13f14e5cd86012f775cc07fe672cd279a295ef41605b8fc3ebfb47583bf50eac
+    container_name: whisparr
+    logging: *default-logging
+    restart: unless-stopped
+    # Needs gluetun (healthy). depends_on cannot point into another
+    # compose file, so ../master-deploy.sh starts and waits for it instead.
+    volumes:
+    - ${FOLDER_FOR_MEDIA:?err}:/data
+    - ${WHISPARR_CONFIG_DIR:-/opt/appdata/whisparr}:/config
+    environment:
+    - PUID=99
+    - PGID=100
+    - UMASK=${UMASK:?err}
+    - TZ=${TIMEZONE:?err}
+    network_mode: container:gluetun  # service:gluetun in the single-file stack
+    labels:
+    # - homepage.group=Arr Apps
+    # - homepage.name=Whisparr
+    # - homepage.icon=whisparr.png
+    # - homepage.href=http://${LOCAL_DOCKER_IP:?err}:6969
+    # - homepage.description=Adult content manager
+    # - homepage.server=my-docker
+    - traefik.enable=true
+    - traefik.http.routers.whisparr.service=whisparr
+    - traefik.http.routers.whisparr.rule=Host(`whisparr.${CLOUDFLARE_DNS_ZONE:?err}`)
+    - traefik.http.routers.whisparr.entrypoints=secureweb
+    - traefik.http.routers.whisparr.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
+    - traefik.http.services.whisparr.loadbalancer.server.url=http://gluetun:6969
