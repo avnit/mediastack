@@ -1,0 +1,26 @@
+# Version bumps arrive as pull requests instead of as a surprise on restart.
+#
+# The images in full-download-vpn/docker-compose.yaml are pinned as
+# name:tag@sha256:digest; Dependabot proposes a new tag and digest together.
+# Read each one before merging: several of these applications migrate their
+# database on first start of a new version and cannot go back.
+#
+# NOTE: this repository is a fork, and Dependabot version updates are off on
+# forks until enabled once under Insights > Dependency graph > Dependabot.
+version: 2
+updates:
+  - package-ecosystem: docker-compose
+    directory: /full-download-vpn
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      # The *arr and download applications from LinuxServer move together.
+      linuxserver:
+        patterns:
+          - "lscr.io/linuxserver/*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
