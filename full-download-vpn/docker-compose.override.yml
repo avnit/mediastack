@@ -1,1 +1,21 @@
-services: {}
+services:
+  sonarr:
+    labels:
+      - homepage.widget.type=sonarr
+      - homepage.widget.url=http://192.168.0.17:8989
+      - homepage.widget.key=${SONARR_API_KEY}
+  radarr:
+    labels:
+      - homepage.widget.type=radarr
+      - homepage.widget.url=http://192.168.0.17:7878
+      - homepage.widget.key=${RADARR_API_KEY}
+  lidarr:
+    labels:
+      - homepage.widget.type=lidarr
+      - homepage.widget.url=http://192.168.0.17:8686
+      - homepage.widget.key=${LIDARR_API_KEY}
+  readarr:
+    labels:
+      - homepage.widget.type=readarr
+      - homepage.widget.url=http://192.168.0.17:8787
+      - homepage.widget.key=${READARR_API_KEY}
