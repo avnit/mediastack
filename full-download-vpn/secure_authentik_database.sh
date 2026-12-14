@@ -18,7 +18,9 @@ POSTGRESQL_PASSWORD=$(grep -E '^POSTGRESQL_PASSWORD=' "$ENV_FILE" | cut -d '=' -
 echo "✅ Found the following variables / values:"
 echo "   - AUTHENTIK_DATABASE=$AUTHENTIK_DATABASE"
 echo "   - POSTGRESQL_USERNAME=$POSTGRESQL_USERNAME"
-echo "   - POSTGRESQL_PASSWORD=$POSTGRESQL_PASSWORD"
+# The password is never echoed: terminal output gets pasted into issues and,
+# in this repository's history, committed.
+echo "   - POSTGRESQL_PASSWORD=$([ -n "$POSTGRESQL_PASSWORD" ] && echo '(set, not shown)' || echo '(empty)')"
 
 # Validate required vars
 MISSING_VARS=()
