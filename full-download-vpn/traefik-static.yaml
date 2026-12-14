@@ -3,18 +3,20 @@
 #
 # Filename: traefik.yaml        Traefik Static Configuration File
 #
-# Replace all "example.com" values with your domain name
+# Do not copy this file into place by hand. It carries placeholders that
+# ./install-traefik-config.sh (also run by ./restart.sh) fills in from .env:
 #
-#  i.e.   - main: example.com
-#           sans:
-#             - "*.example.com"
+#   __DNS_ZONE__         CLOUDFLARE_DNS_ZONE
+#   __DOCKER_GATEWAY__   DOCKER_GATEWAY
+#
+# Static configuration: a change here needs a Traefik restart.
 #
 #########################################################################
 #########################################################################
 
 global:
   checkNewVersion: true
-  sendAnonymousUsage: true
+  sendAnonymousUsage: false
 
 log:
   level: INFO    # Options are:  TRACE , DEBUG , INFO , WARN , ERROR , FATAL , and PANIC
@@ -22,14 +24,34 @@ log:
 accessLog:
   filePath: /var/log/access.log
   format: json
+  fields:
+    headers:
+      # Request headers are dropped from the log by default. CrowdSec's Traefik
+      # parser reads the user agent (its bad-user-agent scenarios had nothing
+      # to work with), so keep that one and nothing else.
+      #
+      # The client ADDRESS needs no header here: with forwardedHeaders trusted
+      # for the bridge gateway (entryPoints below), Traefik writes the real
+      # client into ClientHost for requests relayed by cloudflared, where it
+      # used to write the gateway for every one of them.
+      defaultMode: drop
+      names:
+        User-Agent: keep
 
+# The dashboard is served by the "traefik" router (docker label on the traefik
+# service): https://traefik.__DNS_ZONE__/dashboard/, behind Authentik.
+# "insecure: true" also served it, and the whole API, without authentication
+# on :8080 to every container on the Docker network.
 api:
   dashboard: true
-  insecure: true
+  insecure: false
 
 entryPoints:
   web:
     address: :80
+    forwardedHeaders:
+      trustedIPs:
+        - __DOCKER_GATEWAY__/32
     http:
       redirections:
         entryPoint:
@@ -38,14 +60,22 @@ entryPoints:
           permanent: true
   secureweb:
     address: :443
+    # cloudflared runs in another compose project and reaches this entrypoint
+    # through the published port, so its requests arrive from the bridge
+    # gateway. Trust X-Forwarded-* from that one address only, so backends and
+    # Authentik see the real client instead of the gateway. Every other source
+    # has these headers stripped, as before.
+    forwardedHeaders:
+      trustedIPs:
+        - __DOCKER_GATEWAY__/32
     http:
       tls:
         options: default
         certResolver: letsencrypt
         domains:
-          - main: asbblog.com
+          - main: __DNS_ZONE__
             sans:
-              - "*.asbblog.com"
+              - "*.__DNS_ZONE__"
   metrics:
     address: :8082
 
@@ -63,7 +93,13 @@ metrics:
 
 providers:
   docker:
+    # Read-only Docker API through the socket-proxy service; Traefik no longer
+    # mounts /var/run/docker.sock.
+    endpoint: tcp://socket-proxy:2375
     exposedByDefault: false
+    # Authentik and Guacamole sit on two networks. Without this Traefik may
+    # pick their address on mediastack-data, which it cannot reach.
+    network: mediastack
   file:
     directory: /etc/traefik
     watch: true

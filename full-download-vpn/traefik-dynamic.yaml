@@ -3,11 +3,12 @@
 #
 # Filename: dynamic.yaml        Traefik Dynamic Configuration File
 #
-# Replace all "example.com" values with your domain name
+# Do not copy this file into place by hand. It carries placeholders that
+# ./install-traefik-config.sh (also run by ./restart.sh) fills in from .env:
 #
-#  i.e.   - main: example.com
-#           sans:
-#             - "*.example.com"
+#   __DNS_ZONE__            CLOUDFLARE_DNS_ZONE
+#   __DOCKER_GATEWAY__      DOCKER_GATEWAY
+#   __CROWDSEC_LAPI_KEY__   CROWDSEC_LAPI_KEY
 #
 #########################################################################
 #########################################################################
@@ -18,9 +19,9 @@ tls:
       defaultGeneratedCert:
         resolver: letsencrypt
         domain:
-          main: asbblog.com
+          main: __DNS_ZONE__
           sans:
-            - "*.asbblog.com"
+            - "*.__DNS_ZONE__"
   options:
     default:
       minVersion: VersionTLS12
@@ -53,9 +54,13 @@ http:
           - PATCH
           - DELETE
           - OPTIONS
+        # Exact origins only. The former "https://*.<zone>" entry was matched
+        # literally and so never matched anything. Do not "fix" it with
+        # accessControlAllowOriginListRegex: with allowCredentials on, that
+        # would let every subdomain - including the public store front - make
+        # credentialed requests to every other application.
         accessControlAllowOriginList:
-          - https://asbblog.com
-          - https://*.asbblog.com
+          - https://__DNS_ZONE__
         accessControlMaxAge: 100
         addVaryHeader: true
         browserXssFilter: true
@@ -115,23 +120,41 @@ http:
           crowdsecAppsecHost: crowdsec:7422
           crowdsecAppsecFailureBlock: true
           crowdsecAppsecUnreachableBlock: true
-          # Substituted from CROWDSEC_LAPI_KEY in .env when restart.sh installs
-          # this file. Traefik's file provider does NOT expand ${VAR}, so the
-          # placeholder must be replaced at deploy time, never left literal.
+          # Substituted from CROWDSEC_LAPI_KEY in .env when
+          # install-traefik-config.sh installs this file. Traefik's file provider
+          # does NOT expand ${VAR}, so the placeholder must be replaced at deploy
+          # time, never left literal.
           crowdsecLapiKey: __CROWDSEC_LAPI_KEY__
           crowdsecLapiHost: crowdsec:8080
           crowdsecLapiScheme: http
           crowdsecLapiTLSInsecureVerify: false
-          # Trusted ranges: RFC1918 LAN + Docker, plus the Headscale tailnet
-          # (prefixes.v4 / prefixes.v6 in headscale-config.yaml).
-          # NOTE: clientTrustedIPs makes the plugin skip the LAPI call entirely for
-          # these sources, so CrowdSec can never block them.
+          # Who the client really is.
+          #
+          # Requests relayed by cloudflared arrive from the Docker bridge
+          # gateway, with the real client last in X-Forwarded-For. For that one
+          # source the plugin takes the client address from the header, so an
+          # Internet client is judged on its own address.
+          #
+          # This relies on the entrypoint (traefik-static.yaml) trusting
+          # X-Forwarded-* from the gateway ONLY: Traefik strips the header from
+          # every other source before the plugin runs, so a LAN client cannot
+          # name its own address.
+          #
+          # Do not switch this to forwardedHeadersCustomName: CF-Connecting-IP.
+          # The plugin reads a custom header from ANY source without checking
+          # where the request came from, and Traefik does not strip it, so
+          # every client could then choose the address it is judged on.
+          #
+          # Before this, forwardedHeadersTrustedIPs was every private range
+          # while the entrypoint trusted nobody: the header never survived,
+          # each tunnel request resolved to the gateway, matched
+          # clientTrustedIPs below and skipped CrowdSec entirely.
           forwardedHeadersTrustedIPs:
-            - 10.0.0.0/8
-            - 172.16.0.0/12
-            - 192.168.0.0/16
-            - 100.64.0.0/10
-            - fd7a:115c:a1e0::/48
+            - __DOCKER_GATEWAY__/32
+          # LAN, Docker and tailnet clients are never sent to the LAPI, so
+          # CrowdSec can never block them. A gateway request WITHOUT
+          # X-Forwarded-For is a container reaching Traefik through the
+          # published port and lands here too.
           clientTrustedIPs:
             - 10.0.0.0/8
             - 172.16.0.0/12

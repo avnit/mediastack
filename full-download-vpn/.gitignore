@@ -43,3 +43,10 @@ logs_*.txt
 # Artefacts of pasting shell output back into a command line.
 FETCH_HEAD
 NODE_ENV=*
+
+# Agent worktrees. Four of these were committed as gitlinks (mode 160000) with
+# no .gitmodules entry, so "git clone --recurse-submodules" failed on them.
+.claude/
+
+# Scratch files. Untitled-1.txt once held the pasted output of get-apikeys.sh.
+Untitled-*.txt
