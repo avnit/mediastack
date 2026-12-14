@@ -1,0 +1,65 @@
+# lazylibrarian - one service of the MediaStack, split out of
+# ../../full-download-vpn/docker-compose.yaml by ../split-compose.py.
+#
+# ../master-deploy.sh brings the folders up in dependency order.
+# "docker compose up -d" in this folder also works once what this service
+# needs is running: gluetun (healthy)
+#
+# Every folder uses the same compose project as the single-file stack
+# (COMPOSE_PROJECT_NAME in .env, otherwise the name below). Containers,
+# networks and the database volume are therefore the same ones, not copies.
+# Never add --remove-orphans to a command in this folder: to this file
+# every other service is an orphan, and the flag would remove them all.
+#
+# ../split-compose.py regenerates this file from the single-file stack and
+# overwrites anything edited here.
+name: mediastack
+
+# Bounded container logs for every service. Without this the json-file driver
+# keeps one unbounded file per container under /var/lib/docker.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  lazylibrarian:
+    # Was scambra/lazylibrarian-calibre, which crash-looped on import:
+    #   ValidIntTypes = int | bool
+    #   TypeError: unsupported operand type(s) for |: 'type' and 'type'
+    # PEP 604 union syntax needs Python 3.10+, but that image ships an older
+    # interpreter alongside newer LazyLibrarian source. It publishes only
+    # :latest, so there is no earlier tag to pin around it.
+    # LinuxServer's image is actively built, matches the PUID/PGID/UMASK
+    # convention used across this stack, and provides Calibre as a docker-mod.
+    image: lscr.io/linuxserver/lazylibrarian:a0144759-ls420@sha256:11732d72ca88945bb80e8974efa994e216c090fd9f38580975bfea301b04cd5d
+    container_name: lazylibrarian
+    logging: *default-logging
+    restart: unless-stopped
+    # Needs gluetun (healthy). depends_on cannot point into another
+    # compose file, so ../master-deploy.sh starts and waits for it instead.
+    volumes:
+    - ${FOLDER_FOR_MEDIA:?err}:/data
+    - ${FOLDER_FOR_DATA:?err}/lazylibrarian:/config
+    environment:
+    - PUID=${PUID:?err}
+    - PGID=${PGID:?err}
+    - UMASK=${UMASK:?err}
+    - TZ=${TIMEZONE:?err}
+    - DOCKER_MODS=linuxserver/mods:universal-calibre|linuxserver/mods:lazylibrarian-ffmpeg
+    - QT_QPA_PLATFORM=offscreen
+    network_mode: container:gluetun  # service:gluetun in the single-file stack
+    labels:
+    - homepage.group=Arr Apps
+    - homepage.name=LazyLibrarian
+    - homepage.icon=lazylibrarian.png
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:5299
+    - homepage.description=Book and audiobook manager
+    - homepage.server=my-docker
+    - traefik.enable=true
+    - traefik.http.routers.lazylibrarian.service=lazylibrarian
+    - traefik.http.routers.lazylibrarian.rule=Host(`lazylibrarian.${CLOUDFLARE_DNS_ZONE:?err}`)
+    - traefik.http.routers.lazylibrarian.entrypoints=secureweb
+    - traefik.http.routers.lazylibrarian.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
+    - traefik.http.services.lazylibrarian.loadbalancer.server.url=http://gluetun:5299

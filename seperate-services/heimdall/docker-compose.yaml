@@ -1,0 +1,67 @@
+# heimdall - one service of the MediaStack, split out of
+# ../../full-download-vpn/docker-compose.yaml by ../split-compose.py.
+#
+# ../master-deploy.sh brings the folders up in dependency order.
+# "docker compose up -d" in this folder also works once what this service
+# needs is running: nothing
+#
+# Every folder uses the same compose project as the single-file stack
+# (COMPOSE_PROJECT_NAME in .env, otherwise the name below). Containers,
+# networks and the database volume are therefore the same ones, not copies.
+# Never add --remove-orphans to a command in this folder: to this file
+# every other service is an orphan, and the flag would remove them all.
+#
+# ../split-compose.py regenerates this file from the single-file stack and
+# overwrites anything edited here.
+name: mediastack
+
+# Bounded container logs for every service. Without this the json-file driver
+# keeps one unbounded file per container under /var/lib/docker.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+networks:
+  # Front network: Traefik and everything it routes to.
+  mediastack:
+    name: mediastack
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+      - subnet: ${DOCKER_SUBNET:?err}
+        gateway: ${DOCKER_GATEWAY:?err}
+
+services:
+  heimdall:
+    image: lscr.io/linuxserver/heimdall:v2.8.5-ls377@sha256:05814ef2ee0ad03643050133f447983b31a9f9ac87cfed1bff8ec8e21415ac88
+    container_name: heimdall
+    logging: *default-logging
+    restart: unless-stopped
+    volumes:
+    - ${FOLDER_FOR_DATA:?err}/heimdall:/config
+    environment:
+    - PUID=${PUID:?err}
+    - PGID=${PGID:?err}
+    - UMASK=${UMASK:?err}
+    - TZ=${TIMEZONE:?err}
+    ports:
+    - 127.0.0.1:${WEBUI_PORT_HEIMDALL:?err}:80
+    networks:
+    - mediastack
+    labels:
+    - homepage.group=Dashboard
+    - homepage.name=Heimdall
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:2080
+    - homepage.icon=heimdall.png
+    - homepage.description=Application dashboard
+    - homepage.server=my-docker
+    - traefik.enable=true
+    - traefik.http.routers.heimdall.service=heimdall
+    - traefik.http.routers.heimdall.rule=Host(`heimdall.${CLOUDFLARE_DNS_ZONE:?err}`)
+    - traefik.http.routers.heimdall.entrypoints=secureweb
+    - traefik.http.routers.heimdall.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
+    - traefik.http.services.heimdall.loadbalancer.server.scheme=http
+    - traefik.http.services.heimdall.loadbalancer.server.port=80
