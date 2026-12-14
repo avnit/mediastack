@@ -2,9 +2,12 @@
 """
 Container status dashboard for the mediastack.
 
-Reads live container state from the Docker socket and the homepage.* labels that
+Reads live container state from the Docker API and the homepage.* labels that
 every service in docker-compose.yaml already carries, so there is no second place
 to keep service metadata in sync.
+
+The API is reached over TCP through the read-only socket-proxy service
+(DOCKER_HOST); this container does not mount the Docker socket.
 
 stdlib only - no pip install, nothing extra to keep patched.
 Endpoints:  /        HTML dashboard (auto-refreshes)
@@ -17,8 +20,13 @@ import json
 import os
 import socket
 import html
+import urllib.parse
 from datetime import datetime
 
+# Where the Docker API is. In the stack this is tcp://socket-proxy:2375, a
+# read-only proxy, so this container never holds the Docker socket itself.
+# Left blank it falls back to the unix socket, for running the script by hand.
+DOCKER_HOST = os.environ.get("DOCKER_HOST", "")
 DOCKER_SOCK = os.environ.get("DOCKER_SOCK", "/var/run/docker.sock")
 PORT = int(os.environ.get("PORT", "8400"))
 PROJECT = os.environ.get("COMPOSE_PROJECT", "")  # blank = show every project
@@ -41,8 +49,19 @@ class _UnixHTTPConnection(http.client.HTTPConnection):
         self.sock = s
 
 
+def docker_connection():
+    """Connection to the Docker API: TCP when DOCKER_HOST is set, else the socket."""
+    if DOCKER_HOST:
+        target = DOCKER_HOST if "://" in DOCKER_HOST else "tcp://" + DOCKER_HOST
+        url = urllib.parse.urlsplit(target)
+        if url.scheme not in ("tcp", "http") or not url.hostname:
+            raise RuntimeError(f"unsupported DOCKER_HOST: {DOCKER_HOST!r}")
+        return http.client.HTTPConnection(url.hostname, url.port or 2375, timeout=10)
+    return _UnixHTTPConnection(DOCKER_SOCK)
+
+
 def docker_get(path):
-    conn = _UnixHTTPConnection(DOCKER_SOCK)
+    conn = docker_connection()
     try:
         conn.request("GET", path)
         resp = conn.getresponse()

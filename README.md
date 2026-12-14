@@ -46,7 +46,7 @@ List of Docker applications configured in the MediaStack `docker-compose.yaml` f
 | [SABnzbd](https://docs.linuxserver.io/images/docker-sabnzbd) | SABnzbd is a Usenet newsreader that automates the downloading of binary files from Usenet |  
 | [Seerr](https://github.com/seerr-team/seerr) | Seerr is a request management tool for Jellyfin, enabling users to request and manage media content |  
 | [Sonarr](https://docs.linuxserver.io/images/docker-sonarr) | Sonarr is a Library Manager, automating the management and meta data for your TV Shows (series) media files |  
-| Status Page (`statuspage/app.py`) | Status Page is a stdlib-only Python dashboard that renders live container state from the Docker socket, see [Status Dashboard](#status-dashboard) |  
+| Status Page (`statuspage/app.py`) | Status Page is a stdlib-only Python dashboard that renders live container state from the Docker API (through the read-only `socket-proxy`), see [Status Dashboard](#status-dashboard) |  
 | [Tailscale](https://tailscale.com/) | Tailscale is a secure, peer-to-peer VPN that simplifies network access using WireGuard technology |  
 | [Tdarr](https://docs.tdarr.io/docs/installation/docker/run-compose/) | Tdarr automates the transcoding and management of media files to optimise storage and playback compatibility |  
 | [Tdarr Node](https://docs.tdarr.io/docs/installation/docker/run-compose/) | Tdarr Node is a worker that performs the transcodes scheduled by the Tdarr server |  
@@ -94,7 +94,7 @@ Consequences worth knowing:
 - Ports 80 and 443 are **not** forwarded on the router. Internet traffic only arrives through the tunnel.  
 - The tunnel's ingress table (hostname to origin) lives in Cloudflare Zero Trust, not in this repository. `docker logs repair-app-cloudflared-1 | grep "Updated to new configuration"` prints the table currently in force.  
 - A hostname only works on the LAN once UniFi has a DNS record for it pointing to `192.168.0.17`. Without one, LAN clients resolve the public Cloudflare address and leave through the tunnel, where API clients such as n8n or a mobile app are stopped by Cloudflare Access.  
-- Traefik's dashboard is on `http://192.168.0.17:8080` (`api.insecure`), reachable from the LAN only.  
+- Traefik's dashboard is `https://traefik.asbblog.com/dashboard/`, behind Authentik. There is no `:8080` any more: `api.insecure` is off, because that port served the whole API, including the CrowdSec bouncer key, without authentication to every container on the Docker network.  
 
 Bookmarks: `generate-bookmarks.sh` renders `bookmarks.html` from `.env`. The two `Import Bookmarks - MediaStackGuide Applications (...).html` files are upstream's templates; replace `localhost` / `YOUR_DOMAIN_NAME` in them if you still want to import those instead.  
 
@@ -102,7 +102,7 @@ Bookmarks: `generate-bookmarks.sh` renders `bookmarks.html` from `.env`. The two
 
 ## How This Repository Is Laid Out
 
-- **full-download-vpn/** is the stack that is actually deployed, checked out at `/root/mediastack/full-download-vpn`. It holds `docker-compose.yaml` (plus `docker-compose.override.yml`, which pins Jellyfin by digest), the untracked `.env` (`.env.template` is the committed shape), `restart.sh`, the Traefik / Headscale / Headplane / CrowdSec configuration files, the `statuspage/` dashboard and the helper scripts described in [Helper Scripts](#helper-scripts).  
+- **full-download-vpn/** is the stack that is actually deployed, checked out at `/root/mediastack/full-download-vpn`. It holds `docker-compose.yaml` (every image pinned as `tag@sha256:digest`), the untracked `.env` (`.env.template` is the committed shape), `restart.sh`, the Traefik / Headscale / Headplane / CrowdSec configuration files, the `statuspage/` dashboard and the helper scripts described in [Helper Scripts](#helper-scripts).  
 
 - **mini-download-vpn/** and **no-download-vpn/** are upstream MediaStack variants kept for reference. They are not deployed.  
 
@@ -117,7 +117,7 @@ Branches:
 - `host-prod` is what runs on the host. The main checkout at `/root/mediastack` sits on it and `restart.sh` runs from there.  
 - `master` is the default GitHub branch. Work lands on either branch and is carried across: `host-prod` is merged into `master` periodically, and fixes made on a `master`-based branch are cherry-picked onto `host-prod`.  
 
-> **NOTE:** `restart.sh` reinstalls the repository's Traefik files over `/opt/data/traefik/`. Before running it, make sure `host-prod` contains every Traefik change that is live, or the restart will silently revert it.  
+> **NOTE:** `restart.sh` reinstalls the repository's Traefik files over `/opt/data/traefik/` - all five of them, including `docker-fix.yaml` and `lan-docker.yaml`, which used to be copied by hand. Before running it, make sure `host-prod` contains every Traefik change that is live. A live file that differs is kept next to it as `<name>.bak.<timestamp>`, and the script lists any file Traefik is loading that the repository does not have.  
 
 </br>
 
@@ -495,7 +495,7 @@ Start your MediaStack with `./restart.sh`
 
 > NOTE: The `restart.sh` script reads the variables in the `.env` environment file, then does most of the configuration / management for you - it will tell you if you have issues.  
 
-> On this deployment the `example.com` replacement has already been done for `asbblog.com`. `restart.sh` installs `traefik-static.yaml`, `traefik-dynamic.yaml`, `traefik-internal.yaml`, `crowdsec-acquis.yaml` and the Headscale / Headplane configs into their live locations (`install_config`, which backs up a differing live file first). `traefik-dynamic.yaml` goes through `install_config_subst`, which replaces the `__CROWDSEC_LAPI_KEY__` placeholder with the key from `.env`; never copy that file by hand. `traefik-docker-fix.yaml` and `traefik-lan-docker.yaml` are **not** installed by the script and are copied to `/opt/data/traefik/` manually. See [Traefik Configuration Files](#traefik-configuration-files).  
+> On this deployment there is nothing to replace by hand. The Traefik files in the repository carry placeholders (`__DNS_ZONE__`, `__DOCKER_HOST_IP__`, `__DOCKER_GATEWAY__`, `__CROWDSEC_LAPI_KEY__`) and `install-traefik-config.sh`, which `restart.sh` runs, fills them in from `.env` and installs `traefik-static.yaml`, `traefik-dynamic.yaml`, `traefik-internal.yaml`, `traefik-docker-fix.yaml`, `traefik-lan-docker.yaml` and `crowdsec-acquis.yaml` into their live locations, backing up a differing live file first. Never copy one of these files into place yourself: it would still contain the placeholders. See [Traefik Configuration Files](#traefik-configuration-files).  
 
 The Postgresql server still needs some minor configuration to complete the MediaStack deployment:  
 
@@ -1399,11 +1399,21 @@ Forward-auth is the default, but it only works for an interactive browser. Anyth
 | Dockhand (`dockhand`, container `dockhand-dockhand-1` on `.17:3081`) | `authentik-forwardauth@file`, then Dockhand's own login with the **authentik** button (`fix-dockhand-oidc.py`) | Browser application. Forward-auth keeps the page off the open LAN name; the OIDC button replaces the second password. The OIDC Application is limited to `authentik Admins` because every Dockhand user is an administrator in the free edition. |
 | Calibre desktop (`calibre2`, container `calibre` on Unraid `192.168.0.95:19003`) | `authentik-forwardauth-basic@file` (`fix-calibre2-basic-auth.py`) | The container has one HTTP Basic login of its own. The outpost supplies it after the Authentik check, so there is a single sign-in. |
 | Umbrel (`umbrel`, umbrelOS dashboard on `192.168.0.179:8089`) | `authentik-forwardauth@file`, then Umbrel's own password | The Cloudflare tunnel must send `umbrel.asbblog.com` to `https://192.168.0.17` with **Origin Server Name** `umbrel.asbblog.com`. Pointed straight at `http://192.168.0.179:8089` the request never reaches Traefik, so Authentik is skipped and only Cloudflare Access (if enabled on the hostname) stands in front. |
-| Plex, Jellyfin, Seerr, Headscale | IP allowlist | Native clients and the tailnet control plane carry their own authentication. |
-| Open WebUI (`openwebui`, container `open-webui` on `.17:8087`) | `lan-and-docker`; application login (first sign-up becomes admin) or the Authentik OIDC button (`fix-openwebui-oidc.py`). An Authentik login merges into a local account only when the emails match exactly; otherwise it creates a new account with `DEFAULT_USER_ROLE` (`user` here, so Authentik membership is enough; before that it was `pending` and needed approval in Admin Panel, Users) | Replaced the 2024-era instance on Unraid `.95`. API clients and the websocket carry no Authentik cookie, so forward-auth would break them; native OIDC instead. The tunnel route is gated by Cloudflare Access. |
+| Plex web UI (`plex`, `/web/` only) | `lan-only` + CrowdSec bouncer (`fix-plex` in `traefik-docker-fix.yaml`) | Native clients use port 32400 directly and carry their own authentication. |
+| Jellyfin (`jellyfin`, this stack) | `authentik-forwardauth@file` (`fix-jellyfin`) | Browser use. Native clients cannot pass forward-auth: point them at `jellyfin3` or at port 8096. |
+| Jellyfin for native clients (`jellyfin3`, this stack; `jelly`, Unraid `.95`) | `lan-and-docker`; Jellyfin's own login | Native clients carry their own authentication. |
+| Seerr (`seerr`; `jellyseerr`) | `seerr`: `lan-only` (`lan-seerr` in `traefik-lan-docker.yaml`). `jellyseerr`: `lan-and-docker`; Seerr's own login | Native clients carry their own authentication. |
+| Open WebUI (`openwebui`, container `open-webui` on `.17:8087`) | `lan-and-docker`; application login (first sign-up becomes admin, after which Open WebUI switches local sign-up off by itself; leave it off, because new accounts are active immediately) or the Authentik OIDC button (`fix-openwebui-oidc.py`). An Authentik login merges into a local account only when the emails match exactly; otherwise it creates a new account with `DEFAULT_USER_ROLE` (`user` here, so Authentik membership is enough; before that it was `pending` and needed approval in Admin Panel, Users) | Replaced the 2024-era instance on Unraid `.95`. API clients and the websocket carry no Authentik cookie, so forward-auth would break them; native OIDC instead. The tunnel route is gated by Cloudflare Access. |
 | Vaultwarden (`vault1`, on Unraid `192.168.0.95:4743`) | `lan-and-docker`; Vaultwarden's own login with "Use single sign-on" against Authentik (`fix-vaultwarden-oidc.py`), then the master password | The browser extension and the desktop and mobile apps send a Vaultwarden bearer token and never hold an Authentik cookie, so forward-auth redirected every `/api` and `/identity` call to the login page. The tunnel route is gated by Cloudflare Access. |
 | Ollama (`ollama`, relay on pve7 `192.168.0.160:11436`) | `lan-and-docker` | Ollama has no authentication. Port 11434 on pve7 is NVIDIA Personal AI Router's `ollama-proxy`, which only accepts plaintext from loopback; `11436` is an nginx relay to it that, together with pve7's firewall, admits only `.95` and `.17`. The tunnel route is gated by Cloudflare Access. The stack's Open WebUI reaches it directly as `http://192.168.0.160:11436` (`OLLAMA_BASE_URL`). |
 | Status page (`status`) | `lan-only` + CrowdSec bouncer | Read-only dashboard, LAN only. |
+
+Two things hold for every row:  
+
+- **`lan-and-docker` is not a LAN-only gate.** It is `lan-only` plus the Docker bridge gateway, and the gateway is the source address of everything `cloudflared` relays from the Internet. Any tunnel hostname pointed at Traefik therefore passes it, and Cloudflare Access is then the only control in front of the application's own login (Ollama has none). Use `lan-only` for anything that must never be reachable through the tunnel, and check in Cloudflare Zero Trust that every published hostname has an Access policy.  
+- **Every router carries `traefik-bouncer@file`**, including all of `traefik-internal.yaml`. LAN, Docker and tailnet clients are in the bouncer's `clientTrustedIPs` and are never looked up; a tunnel client is judged on its real address.  
+
+Forward-auth itself is all-or-nothing: one domain-wide provider covers every `authentik-forwardauth` host. `fix-authentik-outpost.py` binds it to one group (`authentik Admins` by default), so an Authentik account that exists only to use Immich or Open WebUI does not also reach Portainer, UniFi and the Traefik dashboard.  
 
 </br>
 
@@ -1438,19 +1448,18 @@ API key for 'traefik-bouncer':
 Please keep this key since you will not be able to retrieve it!
 ```
 
-The CrowdSec Local API Key (crowdsecLapiKey) needs to be added to the Traefik `dynamic.yaml` file  
+The CrowdSec Local API Key goes in `.env`, **not** in `traefik-dynamic.yaml`. The repository copy of that file carries the placeholder `__CROWDSEC_LAPI_KEY__`; a real key was committed there once, and this repository is public.  
 
 ``` bash
-sudo vi traefik-dynamic.yaml
-```
-
-``` yaml
-          crowdsecLapiKey: ***REMOVED***
+# .env
+CROWDSEC_LAPI_KEY=***REMOVED***     # upstream's example value, use your own
 ```
 
 ``` bash
-./restart.sh
+./install-traefik-config.sh     # or ./restart.sh
 ```
+
+`./rotate-crowdsec-key.sh` does all of this in one step: it mints a key, writes it to `.env`, installs it, checks through Traefik that the new key works and only then revokes the old one.  
 
 You must go back to [https://app.crowdsec.net/security-engines](https://app.crowdsec.net/security-engines) and approve registration of the new CrowdSec docker engine into the online portal.  
 
@@ -1537,30 +1546,68 @@ No active alerts
 
 ## Traefik Configuration Files
 
-| Repository file | Installed as (`/opt/data/traefik/`) | Installed by | Purpose |
-|-----------------|--------------------------------------|--------------|---------|
-| `traefik-static.yaml` | `traefik.yaml` | `restart.sh` | Entrypoints, Let's Encrypt via the Cloudflare DNS challenge, file + docker providers, Prometheus metrics, the CrowdSec bouncer plugin. Static configuration: a change needs a Traefik restart. |
-| `traefik-dynamic.yaml` | `dynamic.yaml` | `restart.sh` (`install_config_subst`) | TLS options and the `security-headers`, `authentik-forwardauth` and `traefik-bouncer` middlewares. `__CROWDSEC_LAPI_KEY__` is substituted from `.env` at install time. |
-| `traefik-internal.yaml` | `internal.yaml` | `restart.sh` | Split-horizon LAN routers (`lan-*`, priority 100) for every published hostname, including services on other LAN hosts (Unraid `.95`, Immich `.104`, the Proxmox nodes, pve7's Ollama relay). Also defines the `lan-only` and `lan-and-docker` allowlists. |
-| `traefik-docker-fix.yaml` | `docker-fix.yaml` | hand copy | `fix-*` twins of the `@docker` routers carrying the forward-auth + CrowdSec chain. |
-| `traefik-lan-docker.yaml` | `lan-docker.yaml` | hand copy | LAN twins of the `@docker` routers. Originally generated; the generator is no longer in the repository, so edit it by hand. |
-| (none) | `qb2-api.yaml` | live only | qBittorrent API bypass for LAN callers. Not yet tracked in the repository. |
+| Repository file | Installed as (`/opt/data/traefik/`) | Purpose |
+|-----------------|--------------------------------------|---------|
+| `traefik-static.yaml` | `traefik.yaml` | Entrypoints (which trust `X-Forwarded-*` from the Docker bridge gateway only), Let's Encrypt via the Cloudflare DNS challenge, file + docker providers (the docker provider through `socket-proxy`), Prometheus metrics, the CrowdSec bouncer plugin. Static configuration: a change needs a Traefik restart. |
+| `traefik-dynamic.yaml` | `dynamic.yaml` (mode `600`) | TLS options and the `security-headers`, `authentik-forwardauth` and `traefik-bouncer` middlewares. Holds the CrowdSec key once installed. |
+| `traefik-internal.yaml` | `internal.yaml` | Split-horizon LAN routers (`lan-*`, priority 100) for every published hostname, including services on other LAN hosts (Unraid `.95`, Immich `.104`, the Proxmox nodes, pve7's Ollama relay). Also defines the `lan-only` and `lan-and-docker` allowlists. Backends in this compose project are addressed by container name. |
+| `traefik-docker-fix.yaml` | `docker-fix.yaml` | `fix-*` twins of the `@docker` routers carrying the forward-auth + CrowdSec chain. |
+| `traefik-lan-docker.yaml` | `lan-docker.yaml` | Twins of the `@docker` routers that are not in `docker-fix.yaml`. Hand-maintained; the generator is no longer in the repository. |
+| (none) | `qb2-api.yaml` | qBittorrent API bypass for LAN callers. **Live only, not tracked in the repository**: the installer leaves it alone and reminds you on every run. Commit it. |
 
-The file provider watches `/opt/data/traefik/`, so a copied `internal.yaml`, `dynamic.yaml`, `docker-fix.yaml` or `lan-docker.yaml` takes effect within seconds without a restart. `install_config` saves a differing live file as `*.bak.<timestamp>` before overwriting it.  
+All five tracked files are installed by `./install-traefik-config.sh`, which `restart.sh` runs and which is also safe to run by itself:  
 
-`lan-only` allows `192.168.0.0/24`, `192.168.30.0/24`, the Headscale tailnet `100.64.0.0/10`, `10.100.0.0/22` and loopback. `lan-and-docker` adds the mediastack bridge `172.28.10.0/24`, which is needed when a request arrives from a container (Tailscale reaching Headscale) or through the tunnel bridge gateway `172.28.10.1`.  
+``` bash
+./install-traefik-config.sh                    # render and install; no restart
+./install-traefik-config.sh --render-only DIR  # render into DIR, touch nothing live
+```
 
-Traefik's access log is `/opt/data/logs/traefik/access.log` (JSON) and is rotated by `logrotate-traefik.conf`, installed as `/etc/logrotate.d/traefik`.  
+The repository copies carry placeholders rather than this deployment's values, and the installer fills them in from `.env`:  
+
+| Placeholder | From `.env` |
+|-------------|-------------|
+| `__DNS_ZONE__` | `CLOUDFLARE_DNS_ZONE` |
+| `__DOCKER_HOST_IP__` | `LOCAL_DOCKER_IP` |
+| `__DOCKER_GATEWAY__` | `DOCKER_GATEWAY` |
+| `__CROWDSEC_LAPI_KEY__` | `CROWDSEC_LAPI_KEY` |
+
+A file copied into place by hand still contains the placeholders and matches no hostname at all, so always go through the installer. It refuses to install a file with an unresolved placeholder, keeps a differing live file as `*.bak.<timestamp>`, and lists any `*.yaml` Traefik is loading from that directory that the repository does not have.  
+
+The file provider watches `/opt/data/traefik/`, so an installed `internal.yaml`, `dynamic.yaml`, `docker-fix.yaml` or `lan-docker.yaml` takes effect within seconds without a restart.  
+
+A router name must be unique across all of these files. Traefik keeps the first definition it loads (files load in name order) and skips the rest with only a warning; `lan-grafana` and `lan-portainer` were defined twice that way. The CI check fails on a duplicate.  
+
+`lan-only` allows `192.168.0.0/24`, `192.168.30.0/24`, the Headscale tailnet `100.64.0.0/10`, `10.100.0.0/22` and loopback. `lan-and-docker` adds the mediastack bridge **gateway** (`DOCKER_GATEWAY`, `172.28.10.1`), which is the source address of a container that reaches Traefik through the published port and of everything the tunnel relays. It used to add the whole bridge subnet.  
+
+Traefik's access log is `/opt/data/logs/traefik/access.log` (JSON) and is rotated by `logrotate-traefik.conf`, installed as `/etc/logrotate.d/traefik`. For requests relayed by `cloudflared` its `ClientHost` is now the real client, not the bridge gateway, which is what lets CrowdSec see them.  
+
+</br>
+
+## Networks, Ports and the Docker Socket
+
+The stack uses three Docker networks:  
+
+| Network | Who is on it | Why |
+|---------|--------------|-----|
+| `mediastack` (`DOCKER_SUBNET`) | Traefik and everything it routes to | The front network. |
+| `mediastack-data` | PostgreSQL, Valkey, Authentik (server and worker), Guacamole | The database tier. Valkey has no password and PostgreSQL's account is the superuser, so the download clients, `*arr` apps and browser containers must not be able to reach them. |
+| `mediastack-socket` (internal) | `socket-proxy`, Traefik, Homarr, the status page | The Docker API, read-only. |
+
+**Docker socket.** Only `socket-proxy` and Portainer mount `/var/run/docker.sock`. A `:ro` bind mount protects the socket file, not the API behind it, so each container that mounted it was root-equivalent on the host. `socket-proxy` answers the container list, inspect and events endpoints and refuses everything else (`POST=0`). Homarr's container start / stop buttons therefore no longer work; its container list does. Portainer keeps the socket because managing Docker is its job.  
+
+**Direct ports.** The `*arr` apps, qBittorrent, SABnzbd, FlareSolverr, Tdarr, Authentik's plain-HTTP port and the status page are published on `APP_BIND_IP`, which defaults to `127.0.0.1`. Whoever reaches those ports skips Traefik and Authentik, so they are no longer on every interface. If something on the LAN talks to them directly (a dashboard on another host, an external Tdarr node, another `*arr` instance), set `APP_BIND_IP` in `.env` to this host's LAN address. Plex, Jellyfin and Traefik's 80 / 443 are on every interface as before. PostgreSQL is on `POSTGRESQL_BIND_IP`, also `127.0.0.1` by default.  
+
+**Images.** Every image is pinned as `name:tag@sha256:digest`; Dependabot proposes bumps (`.github/dependabot.yml`; on a fork it has to be enabled once under Insights, Dependency graph). `restart.sh` still pulls, but only what the file pins, keeps the previous images for rollback, and refuses to replace a running image with an older one unless given `--allow-downgrade`.  
 
 </br>
 
 ## Status Dashboard
 
-`statuspage/app.py` is a stdlib-only Python dashboard (service `statuspage`, image `python:3.13-alpine`). It reads the Docker socket read-only and renders every container's state grouped by the `homepage.*` labels already on the services, so there is no second list of services to keep in sync.  
+`statuspage/app.py` is a stdlib-only Python dashboard (service `statuspage`, image `python:3.13-alpine`). It reads the Docker API through `socket-proxy` (it does not mount the socket, and runs as an unprivileged user on a read-only filesystem) and renders every container's state grouped by the `homepage.*` labels already on the services, so there is no second list of services to keep in sync.  
 
-- `http://192.168.0.17:8400/` is the dashboard, auto-refreshing every 20 seconds. `/api` returns the same data as JSON and `/healthz` is the liveness probe used by the compose healthcheck.  
+- `http://127.0.0.1:8400/` on the Docker host is the dashboard, auto-refreshing every 20 seconds (`http://192.168.0.17:8400/` only if `APP_BIND_IP` is set to the LAN address: the page has no login and lists every container on the host). `/api` returns the same data as JSON and `/healthz` is the liveness probe used by the compose healthcheck.  
 - `https://status.asbblog.com/` is served by the `statuspage@docker` router (Traefik labels on the service) with the `lan-only`, `security-headers` and `traefik-bouncer` middlewares.  
-- To reach it by name, add a UniFi DNS record `status.asbblog.com -> 192.168.0.17` for the LAN. For access from outside, add a tunnel public hostname `status.asbblog.com -> http://192.168.0.17:8400` with Cloudflare Access required, because the page has no login of its own.  
+- To reach it by name, add a UniFi DNS record `status.asbblog.com -> 192.168.0.17` for the LAN. For access from outside, add a tunnel public hostname `status.asbblog.com -> http://192.168.0.17:8400` with Cloudflare Access required, because the page has no login of its own; that needs `APP_BIND_IP` set to the LAN address.  
 
 </br>
 
@@ -1570,13 +1617,15 @@ All live in `full-download-vpn/` and read `.env` from the same directory.
 
 | Script | Use |
 |--------|-----|
-| `restart.sh` | Full deploy / update: checks `.env`, creates the data directories, generates missing secrets, validates the compose file, installs the configuration files, refuses to start if a non-Docker process owns a published port, restarts the stack and verifies it. |
-| `secure_authentik_database.sh`, `create_guacamole_database.sh` | One-time PostgreSQL setup for Authentik and Guacamole. |
-| `rotate-crowdsec-key.sh` | Mint a new CrowdSec bouncer key, store it in `.env`, deploy it into the live `dynamic.yaml` and revoke the old one. |
+| `restart.sh` | Full deploy / update: checks `.env` (and makes it owner-only), generates missing secrets, warns about credentials that were once published, validates the compose file, creates missing data directories, installs the configuration files, refuses to move a service to an older image, stops and removes **this stack's** containers (no longer every container on the host), refuses to start if a non-Docker process owns a published port, starts the stack and verifies it. `--rolling` skips the stop and recreates only what changed; `--fix-permissions` is the one-off recursive ownership / mode repair that used to run every time; `--allow-downgrade` overrides the image check. |
+| `install-traefik-config.sh` | Render the Traefik and CrowdSec files from `.env` and install them, see [Traefik Configuration Files](#traefik-configuration-files). |
+| `check-leaked-secrets.sh` | Report which values in `.env` are still ones that were committed to this public repository (it holds only their SHA-256). Anything it lists must be replaced at its source. |
+| `secure_authentik_database.sh`, `create_guacamole_database.sh` | One-time PostgreSQL setup for Authentik and Guacamole. With `GUACAMOLE_DB_USERNAME` / `GUACAMOLE_DB_PASSWORD` in `.env`, the Guacamole script also gives Guacamole its own non-superuser role, on a new or an existing database. Neither prints the password. |
+| `rotate-crowdsec-key.sh` | Mint a new CrowdSec bouncer key, store it in `.env`, install it, check through Traefik that the new key works, and only then revoke the old one. |
 | `crowdsec-allowlist.sh` | Re-apply the CrowdSec allowlist. It lives in CrowdSec's SQLite database, not in a config file, so it is lost when that volume is rebuilt. |
 | `fix-authentik-outpost.py`, `fix-immich-oidc.py`, `fix-proxmox-oidc.py`, `fix-openwebui-oidc.py`, `fix-vaultwarden-oidc.py`, `fix-nas-oidc.py`, `fix-dockhand-oidc.py`, `set-authentik-icons.py` | Authentik objects, see [Scripted Authentik Configuration](#scripted-authentik-configuration). |
 | `generate-bookmarks.sh` | Render `bookmarks.html` from `.env`. |
-| `get-apikeys.sh` | Print the `*arr` API keys from their configuration files (needs `yq` and `xmllint`). |
+| `get-apikeys.sh` | Show which `*arr` API keys exist, masked; `--show` prints them in `.env` format (needs `yq` and `xmllint`). |
 | `sync-jackett-to-whisparr.sh` / `jackett_to_whisparr.py` | Copy Jackett indexers into Whisparr; the API keys come from `.env`. |
 | `fixit.sh` | Refresh the NordLynx private key in `.env` from the NordVPN API. |
 | `untrack-env-files.sh` | One-time: remove `.env` files from git tracking while keeping them on disk. |

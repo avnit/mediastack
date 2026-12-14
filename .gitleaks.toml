@@ -1,0 +1,29 @@
+# gitleaks configuration. Used by .github/workflows/validate.yml, which scans
+# the working tree on every push and pull request.
+#
+# The default rules apply. The exceptions below are values that upstream's
+# documentation and sample files print as examples; none was ever a credential
+# for anything. Add to this list only for the same reason.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Example values from upstream's documentation and sample files"
+regexTarget = "match"
+regexes = [
+    # "headscale_api_key" example in the Headplane section of the README files
+    '''xRYtN-G\.frqhgHAC3jqLMbBqVTTRwAs2lWxSTeHr''',
+    # "cookie_secret" example in base-working-files/headplane-config.yaml
+    '''1234567890abcdef1234567890abcdef''',
+    # "crowdsecLapiKey" example in the CrowdSec section of the README files and
+    # in base-working-files/traefik-dynamic.yaml
+    '''8andilX0JKYIu8z\+R4imPkIgG\+TMdCttAuMaHrsV7ZU''',
+]
+
+[[allowlists]]
+description = "A comment ending in <KEY> followed by an empty variable is not a key"
+regexTarget = "match"
+regexes = [
+    '''KEY>\s*CROWDSEC_ENROLL_KEY=''',
+]
