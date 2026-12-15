@@ -1,4 +1,13 @@
+# Bounded container logs for every service. Without this the json-file driver
+# keeps one unbounded file per container under /var/lib/docker.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
 networks:
+  # Front network: Traefik and everything it routes to.
   mediastack:
     name: mediastack
     driver: bridge
@@ -7,15 +16,84 @@ networks:
       config:
       - subnet: ${DOCKER_SUBNET:?err}
         gateway: ${DOCKER_GATEWAY:?err}
+  # PostgreSQL and Valkey live here, with only the services that use them
+  # (Authentik, Guacamole). The download clients, *arr apps and browser
+  # containers on the front network cannot reach it.
+  mediastack-data:
+    name: mediastack-data
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+      - subnet: ${DOCKER_DATA_SUBNET:-172.28.11.0/24}
+  # Docker API, read-only, through socket-proxy. "internal" means no route
+  # out and no published ports; only the three consumers below are attached.
+  mediastack-socket:
+    name: mediastack-socket
+    driver: bridge
+    internal: true
+    ipam:
+      driver: default
+      config:
+      - subnet: ${DOCKER_SOCKET_SUBNET:-172.28.12.0/24}
+# Images
+#   Every image is pinned as  name:tag@sha256:digest . Docker pulls by the
+#   digest, so what runs is exactly what was reviewed; the tag is there for
+#   people (and for Dependabot, which proposes bumps - .github/dependabot.yml).
+#   Pins resolved on 2026-12-14 to whatever each floating tag pointed at
+#   that day. Where no version tag shared the digest (chromium, sonarr,
+#   guacamole, guacd, ddns-updater, open-webui, playarr, filebot) the floating
+#   tag is kept as the label and only the digest pins it.
+#   Authentik's version comes from AUTHENTIK_VERSION in .env.
+#
+#   restart.sh refuses to replace a running image with an older one
+#   (check_image_downgrades), because a pin can lag behind what a host already
+#   pulled while everything was still on ":latest".
 services:
-  postgresql:
-    image: docker.io/library/postgres:17
-    container_name: postgresql
+  socket-proxy:
+    # The only container that mounts the Docker socket besides Portainer.
+    # A ":ro" bind mount protects the socket FILE, not the API behind it, so
+    # every container that mounted it directly was root-equivalent on the host.
+    # This proxy answers the read-only endpoints Traefik, Homarr and the status
+    # page need (container list / inspect / events) and refuses everything
+    # else: POST=0 blocks create, start, stop and exec outright.
+    #
+    # Note: container inspect includes each container's environment, so the
+    # three consumers can still read other services' env values. That is far
+    # less than the full API, but it is not nothing.
+    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109@sha256:0d164a964d46a6981b97fd82809175f7348720f43db7b54856aebbfbfb3c35f2
+    container_name: socket-proxy
+    logging: *default-logging
     restart: unless-stopped
     networks:
-    - mediastack
+    - mediastack-socket
+    read_only: true
+    tmpfs:
+    - /run
+    security_opt:
+    - no-new-privileges:true
+    environment:
+    - CONTAINERS=1
+    - NETWORKS=1
+    - EVENTS=1
+    - PING=1
+    - VERSION=1
+    - POST=0
+    volumes:
+    - /var/run/docker.sock:/var/run/docker.sock:ro
+  postgresql:
+    image: docker.io/library/postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    container_name: postgresql
+    logging: *default-logging
+    restart: unless-stopped
+    networks:
+    - mediastack-data
+    # Loopback by default. This is Authentik's database and the account below
+    # is the superuser, so it is not offered to the LAN unless you ask for it:
+    # set POSTGRESQL_BIND_IP in .env (e.g. to LOCAL_DOCKER_IP) if another host
+    # really needs it. Containers in this stack reach it by name, not by port.
     ports:
-    - 192.168.0.17:${POSTGRESQL_PORT:?err}:5432
+    - ${POSTGRESQL_BIND_IP:-127.0.0.1}:${POSTGRESQL_PORT:?err}:5432
     healthcheck:
       test:
       - CMD-SHELL
@@ -32,8 +110,9 @@ services:
     - POSTGRES_USER=${POSTGRESQL_USERNAME:?err}
     - POSTGRES_PASSWORD=${POSTGRESQL_PASSWORD:?err}
   guacamole:
-    image: guacamole/guacamole:latest
+    image: guacamole/guacamole:latest@sha256:10b3a08085319dd10d99ee61bdf99a030a99beae31ab68c413eda2a2cac85acd
     container_name: guacamole
+    logging: *default-logging
     restart: unless-stopped
     user: ${PUID:?err}:${PGID:?err}
     depends_on:
@@ -42,6 +121,7 @@ services:
         restart: true
     networks:
     - mediastack
+    - mediastack-data
     ports:
     - 127.0.0.1:${WEBUI_PORT_GUACAMOLE:?err}:8080
     environment:
@@ -49,10 +129,16 @@ services:
     - WEBAPP_CONTEXT=ROOT
     - GUACD_HOSTNAME=guacd
     - POSTGRESQL_HOSTNAME=postgresql
-    - POSTGRESQL_PORT=${POSTGRESQL_PORT:?err}
+    # The port PostgreSQL listens on inside its container. POSTGRESQL_PORT is
+    # the HOST side of the published port and must not be used here.
+    - POSTGRESQL_PORT=5432
     - POSTGRESQL_DATABASE=${GUACAMOLE_DATABASE:?err}
-    - POSTGRESQL_USER=${POSTGRESQL_USERNAME:?err}
-    - POSTGRESQL_PASSWORD=${POSTGRESQL_PASSWORD:?err}
+    # Guacamole's own, non-superuser role when GUACAMOLE_DB_USERNAME /
+    # GUACAMOLE_DB_PASSWORD are set (create it with
+    # ./create_guacamole_database.sh). Unset, it falls back to the shared
+    # superuser so an existing deployment keeps working unchanged.
+    - POSTGRESQL_USER=${GUACAMOLE_DB_USERNAME:-${POSTGRESQL_USERNAME:?err}}
+    - POSTGRESQL_PASSWORD=${GUACAMOLE_DB_PASSWORD:-${POSTGRESQL_PASSWORD:?err}}
     labels:
     - homepage.group=Remote Access
     - homepage.name=Guacamole
@@ -68,8 +154,9 @@ services:
     - traefik.http.services.guacamole.loadbalancer.server.scheme=http
     - traefik.http.services.guacamole.loadbalancer.server.port=8080
   guacd:
-    image: guacamole/guacd:latest
+    image: guacamole/guacd:latest@sha256:27d88a22d7d1555f7fbf2ab192905893b65b1587ea423d9ba47a3edf0188f206
     container_name: guacd
+    logging: *default-logging
     restart: unless-stopped
     user: ${PUID:?err}:${PGID:?err}
     depends_on:
@@ -82,18 +169,16 @@ services:
     - 127.0.0.1:${GUACD_PORT:?err}:4822
     environment:
     - TZ=${TIMEZONE:?err}
-    - POSTGRESQL_HOSTNAME=postgresql
-    - POSTGRESQL_PORT=${POSTGRESQL_PORT:?err}
-    - POSTGRESQL_DATABASE=${GUACAMOLE_DATABASE:?err}
-    - POSTGRESQL_USER=${POSTGRESQL_USERNAME:?err}
-    - POSTGRESQL_PASSWORD=${POSTGRESQL_PASSWORD:?err}
   valkey:
-    image: valkey/valkey:alpine
+    image: valkey/valkey:9.2.2-alpine3.25@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
     container_name: valkey
+    logging: *default-logging
     command: --save 60 1 --loglevel warning
     restart: unless-stopped
+    # No password is configured, so reachability is the control: only the
+    # data network, never the front network.
     networks:
-    - mediastack
+    - mediastack-data
     user: ${PUID:?err}:${PGID:?err}
     ports:
     - 127.0.0.1:${VALKEY_PORT:?err}:6379
@@ -110,9 +195,11 @@ services:
   authentik:
     image: ghcr.io/goauthentik/server:${AUTHENTIK_VERSION:?err}
     container_name: authentik
+    logging: *default-logging
     restart: unless-stopped
     networks:
     - mediastack
+    - mediastack-data
     user: ${PUID:?err}:${PGID:?err}
     command: server
     environment:
@@ -136,8 +223,10 @@ services:
     volumes:
     - ${FOLDER_FOR_DATA:?err}/authentik/media:/media
     - ${FOLDER_FOR_DATA:?err}/authentik/templates:/templates
+    # Plain-HTTP side door to the identity provider. Loopback unless
+    # APP_BIND_IP says otherwise; everyone else uses https://auth.<zone>.
     ports:
-    - 0.0.0.0:${WEBUI_PORT_AUTHENTIK:?err}:9000
+    - ${APP_BIND_IP:-127.0.0.1}:${WEBUI_PORT_AUTHENTIK:?err}:9000
     depends_on:
       postgresql:
         condition: service_healthy
@@ -149,7 +238,7 @@ services:
     - homepage.group=Security
     - homepage.name=Authentik
     - homepage.icon=authentik.png
-    - homepage.href=http://192.168.0.17:6080
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:6080
     - homepage.description=Identity provider
     - homepage.server=my-docker
     - traefik.enable=true
@@ -162,9 +251,11 @@ services:
   authentik-worker:
     image: ghcr.io/goauthentik/server:${AUTHENTIK_VERSION:?err}
     container_name: authentik-worker
+    logging: *default-logging
     restart: unless-stopped
     networks:
     - mediastack
+    - mediastack-data
     user: ${PUID:?err}:${PGID:?err}
     command: worker
     environment:
@@ -176,8 +267,11 @@ services:
     - AUTHENTIK_POSTGRESQL__USER=${POSTGRESQL_USERNAME:?err}
     - AUTHENTIK_POSTGRESQL__PASSWORD=${POSTGRESQL_PASSWORD:?err}
     - AUTHENTIK_ERROR_REPORTING__ENABLED=${AUTHENTIK_ERROR_REPORTING__ENABLED:?err}
+    # No Docker socket. Authentik only uses it to deploy *managed* outposts;
+    # this stack uses the embedded outpost (fix-authentik-outpost.py). The
+    # "Local Docker connection" integration in the admin UI will show as
+    # unavailable, which is expected.
     volumes:
-    - /var/run/docker.sock:/var/run/docker.sock:ro
     - ${FOLDER_FOR_DATA:?err}/authentik/certs:/certs
     - ${FOLDER_FOR_DATA:?err}/authentik/media:/media
     - ${FOLDER_FOR_DATA:?err}/authentik/templates:/templates
@@ -189,11 +283,15 @@ services:
         condition: service_healthy
         restart: true
   traefik:
-    image: traefik:latest
+    image: traefik:v3.8.2@sha256:2726607832a1f9475c4b011547ccc27bba3d29bca70841696e46fd3f3cdaf267
     container_name: traefik
+    logging: *default-logging
     restart: unless-stopped
     networks:
     - mediastack
+    - mediastack-socket
+    depends_on:
+    - socket-proxy
     user: root
     environment:
     - TZ=${TIMEZONE:?err}
@@ -201,13 +299,15 @@ services:
     ports:
     - 0.0.0.0:${REVERSE_PROXY_PORT_HTTP:?err}:80
     - 0.0.0.0:${REVERSE_PROXY_PORT_HTTPS:?err}:443
-    - 127.0.0.1:${WEBUI_PORT_TRAEFIK:?err}:8080
+    # No :8080. api.insecure is off (traefik-static.yaml); the dashboard is
+    # https://traefik.<zone>/dashboard/ behind Authentik, via the router below.
     - 127.0.0.1:${METRICS_PORT_TRAEFIK:?err}:8082
+    # No Docker socket: the docker provider talks to socket-proxy
+    # (providers.docker.endpoint in traefik-static.yaml).
     volumes:
-    - /var/run/docker.sock:/var/run/docker.sock:ro
     - ${FOLDER_FOR_DATA:?err}/logs/traefik:/var/log
     - ${FOLDER_FOR_DATA:?err}/traefik:/etc/traefik
-    - /opt/traefik/letsencrypt:/letsencrypt
+    - ${TRAEFIK_ACME_DIR:-/opt/traefik/letsencrypt}:/letsencrypt
     labels:
     - homepage.group=Security
     - homepage.name=Traefik
@@ -221,11 +321,10 @@ services:
       && (PathPrefix(`/api`) || PathPrefix(`/dashboard`))
     - traefik.http.routers.traefik.entrypoints=secureweb
     - traefik.http.routers.traefik.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
-    - traefik.http.services.traefik.loadbalancer.server.scheme=http
-    - traefik.http.services.traefik.loadbalancer.server.port=8080
   traefik-certs-dumper:
-    image: ldez/traefik-certs-dumper:latest
+    image: ldez/traefik-certs-dumper:v2.11.4@sha256:a34b27edf8e5e96a215035a6bfba00d769d2638f8444a5dd6dc27299d75f43c5
     container_name: traefik-certs-dumper
+    logging: *default-logging
     restart: always
     networks:
     - mediastack
@@ -238,11 +337,12 @@ services:
       | length" /data/acme.json | jq -s "add" ` != 0 ]; do sleep 1 ; done && traefik-certs-dumper
       file --version v2 --watch --source /data/acme.json --dest /certs'
     volumes:
-    - /opt/traefik/letsencrypt:/data:ro
+    - ${TRAEFIK_ACME_DIR:-/opt/traefik/letsencrypt}:/data:ro
     - ${FOLDER_FOR_DATA:?err}/traefik-certs-dumper:/certs
   crowdsec:
-    image: crowdsecurity/crowdsec:latest
+    image: crowdsecurity/crowdsec:v1.8.3@sha256:37c8e8120838a18e1e27e1cd175764018143121972f3934ae801129fcc3c3c42
     container_name: crowdsec
+    logging: *default-logging
     restart: always
     healthcheck:
       test:
@@ -279,8 +379,9 @@ services:
     - homepage.description=Intrusion prevention
     - homepage.server=my-docker
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     container_name: prometheus
+    logging: *default-logging
     restart: unless-stopped
     user: ${PUID:?err}:${PGID:?err}
     networks:
@@ -309,8 +410,9 @@ services:
     - traefik.http.services.prometheus.loadbalancer.server.scheme=http
     - traefik.http.services.prometheus.loadbalancer.server.port=9090
   grafana:
-    image: grafana/grafana-enterprise:latest
+    image: grafana/grafana-enterprise:13.4.0@sha256:a57df624913e2ac2895b5dc7106064a17f3641a4dd410941e3696000a6583f9e
     container_name: grafana
+    logging: *default-logging
     restart: unless-stopped
     user: ${PUID:?err}:${PGID:?err}
     depends_on:
@@ -339,9 +441,10 @@ services:
     - traefik.http.services.grafana.loadbalancer.server.scheme=http
     - traefik.http.services.grafana.loadbalancer.server.port=3000
   tailscale:
-    image: tailscale/tailscale:latest
+    image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
     hostname: tailscale
     container_name: tailscale
+    logging: *default-logging
     restart: unless-stopped
     dns:
     - 1.1.1.1
@@ -360,38 +463,49 @@ services:
     - TS_AUTHKEY=${TAILSCALE_AUTHKEY:?err}
     - TS_EXTRA_ARGS=--hostname=exit-node --advertise-exit-node --advertise-routes=${LOCAL_SUBNET:?err},${DOCKER_SUBNET:?err}
   gluetun:
-    image: qmcgaw/gluetun:v3
+    image: qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
     container_name: gluetun
+    logging: *default-logging
     init: true
     restart: always
     cap_add:
     - NET_ADMIN
     devices:
     - /dev/net/tun:/dev/net/tun
+    # These are direct, un-proxied ports: whoever can reach them skips Traefik
+    # and Authentik and meets only each app's own login (FlareSolverr and the
+    # gluetun control API have none). They therefore bind to APP_BIND_IP, which
+    # defaults to loopback. Traefik reaches every app over the Docker network
+    # and does not need any of them.
+    #
+    # If something on the LAN talks to these ports directly (a dashboard on
+    # another host, an external Tdarr node, another *arr instance), set
+    # APP_BIND_IP in .env to LOCAL_DOCKER_IP, or to 0.0.0.0 for the old
+    # behaviour.
+    #
+    # 8888 (HTTP proxy) and 8388 (Shadowsocks) are no longer published: both
+    # are switched off below (HTTPPROXY=off, SHADOWSOCKS=off).
     ports:
-    - 8888:8888/tcp
-    - 8388:8388/tcp
-    - 8388:8388/udp
-    - ${GLUETUN_CONTROL_PORT:?err}:${GLUETUN_CONTROL_PORT:?err}
-    - ${WEBUI_PORT_BAZARR:?err}:6767
-    - ${WEBUI_PORT_FILEBOT:?err}:5454
-    - ${WEBUI_PORT_LAZYLIBRARIAN:?err}:5299
-    - ${WEBUI_PORT_LIDARR:?err}:8686
-    - ${WEBUI_PORT_MYLAR:?err}:8090
-    - ${WEBUI_PORT_PROWLARR:?err}:9696
-    - ${WEBUI_PORT_RADARR:?err}:7878
-    - ${WEBUI_PORT_READARR:?err}:8787
+    - ${APP_BIND_IP:-127.0.0.1}:${GLUETUN_CONTROL_PORT:?err}:${GLUETUN_CONTROL_PORT:?err}
+    - ${APP_BIND_IP:-127.0.0.1}:${WEBUI_PORT_BAZARR:?err}:6767
+    - ${APP_BIND_IP:-127.0.0.1}:${WEBUI_PORT_FILEBOT:?err}:5454
+    - ${APP_BIND_IP:-127.0.0.1}:${WEBUI_PORT_LAZYLIBRARIAN:?err}:5299
+    - ${APP_BIND_IP:-127.0.0.1}:${WEBUI_PORT_LIDARR:?err}:8686
+    - ${APP_BIND_IP:-127.0.0.1}:${WEBUI_PORT_MYLAR:?err}:8090
+    - ${APP_BIND_IP:-127.0.0.1}:${WEBUI_PORT_PROWLARR:?err}:9696
+    - ${APP_BIND_IP:-127.0.0.1}:${WEBUI_PORT_RADARR:?err}:7878
+    - ${APP_BIND_IP:-127.0.0.1}:${WEBUI_PORT_READARR:?err}:8787
     # sabnzbd.ini sets port=8100, not the image default 8080, so the published
     # port must map to 8100 or nothing is listening on the container side.
-    - ${WEBUI_PORT_SABNZBD:?err}:8100
-    - ${WEBUI_PORT_SEERR:?err}:5055
-    - ${WEBUI_PORT_SONARR:?err}:8989
-    - ${WEBUI_PORT_WHISPARR:?err}:6969
-    - ${WEBUI_PORT_QBITTORRENT:?err}:${WEBUI_PORT_QBITTORRENT:?err}
-    - ${QBIT_PORT:?err}:6881
-    - ${FLARESOLVERR_PORT:?err}:8191
-    - ${TDARR_SERVER_PORT:?err}:${TDARR_SERVER_PORT:?err}
-    - ${WEBUI_PORT_TDARR:?err}:${WEBUI_PORT_TDARR:?err}
+    - ${APP_BIND_IP:-127.0.0.1}:${WEBUI_PORT_SABNZBD:?err}:8100
+    - ${APP_BIND_IP:-127.0.0.1}:${WEBUI_PORT_SEERR:?err}:5055
+    - ${APP_BIND_IP:-127.0.0.1}:${WEBUI_PORT_SONARR:?err}:8989
+    - ${APP_BIND_IP:-127.0.0.1}:${WEBUI_PORT_WHISPARR:?err}:6969
+    - ${APP_BIND_IP:-127.0.0.1}:${WEBUI_PORT_QBITTORRENT:?err}:${WEBUI_PORT_QBITTORRENT:?err}
+    - ${APP_BIND_IP:-127.0.0.1}:${QBIT_PORT:?err}:6881
+    - ${APP_BIND_IP:-127.0.0.1}:${FLARESOLVERR_PORT:?err}:8191
+    - ${APP_BIND_IP:-127.0.0.1}:${TDARR_SERVER_PORT:?err}:${TDARR_SERVER_PORT:?err}
+    - ${APP_BIND_IP:-127.0.0.1}:${WEBUI_PORT_TDARR:?err}:${WEBUI_PORT_TDARR:?err}
     volumes:
     - ${FOLDER_FOR_DATA:?err}/gluetun:/gluetun
     environment:
@@ -440,8 +554,9 @@ services:
     networks:
     - mediastack
   bazarr:
-    image: lscr.io/linuxserver/bazarr:latest
+    image: lscr.io/linuxserver/bazarr:v1.6.3-ls377@sha256:eadd15749fabef3d6a8e4c65488bf71ee4df82e16c8bc7a030abedb0078d3fdb
     container_name: bazarr
+    logging: *default-logging
     restart: unless-stopped
     depends_on:
       gluetun:
@@ -460,7 +575,7 @@ services:
     - homepage.group=Arr Apps
     - homepage.name=Bazarr
     - homepage.icon=bazarr.png
-    - homepage.href=http://192.168.0.17:6767
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:6767
     - homepage.description=Subtitle manager
     - homepage.server=my-docker
     - traefik.enable=true
@@ -470,8 +585,9 @@ services:
     - traefik.http.routers.bazarr.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
     - traefik.http.services.bazarr.loadbalancer.server.url=http://gluetun:6767
   chromium:
-    image: lscr.io/linuxserver/chromium:latest
+    image: lscr.io/linuxserver/chromium:latest@sha256:669d4cd25ce58f2b06be2fb6db9b2443d338e34f753ef7280b520bd6139727be
     container_name: chromium
+    logging: *default-logging
     restart: unless-stopped
     shm_size: 1gb
     volumes:
@@ -502,8 +618,9 @@ services:
     - traefik.http.services.chromium.loadbalancer.server.scheme=http
     - traefik.http.services.chromium.loadbalancer.server.port=${WEBUI_PORT_CHROMIUM:?err}
   ddns-updater:
-    image: qmcgaw/ddns-updater:latest
+    image: qmcgaw/ddns-updater:latest@sha256:62c3d69566395999565e07ad009feccd1800bde05a64492c30b7171cfbaafa7c
     container_name: ddns-updater
+    logging: *default-logging
     restart: always
     user: ${PUID:?err}:${PGID:?err}
     volumes:
@@ -547,8 +664,9 @@ services:
     - traefik.http.services.ddns-updater.loadbalancer.server.scheme=http
     - traefik.http.services.ddns-updater.loadbalancer.server.port=${WEBUI_PORT_DDNS_UPDATER:?err}
   filebot:
-    image: rednoah/filebot:xpra
+    image: rednoah/filebot:xpra@sha256:cdaa6b6318c2e460a26b0753d45b1c80da5c320d48fd333c157a7897e666a85d
     container_name: filebot
+    logging: *default-logging
     init: true
     restart: unless-stopped
     depends_on:
@@ -569,7 +687,7 @@ services:
     - homepage.group=Downloads
     - homepage.name=FileBot
     - homepage.icon=filebot.png
-    - homepage.href=http://192.168.0.17:5454
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:5454
     - homepage.description=File renamer
     - homepage.server=my-docker
     - traefik.enable=true
@@ -579,8 +697,9 @@ services:
     - traefik.http.routers.filebot.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
     - traefik.http.services.filebot.loadbalancer.server.url=http://gluetun:5454
   flaresolverr:
-    image: ghcr.io/flaresolverr/flaresolverr:latest
+    image: ghcr.io/flaresolverr/flaresolverr:v3.5.2@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767
     container_name: flaresolverr
+    logging: *default-logging
     init: true
     restart: unless-stopped
     depends_on:
@@ -597,7 +716,7 @@ services:
     - homepage.group=Downloads
     - homepage.name=FlareSolverr
     - homepage.icon=flaresolverr.png
-    - homepage.href=http://192.168.0.17:8191
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:8191
     - homepage.description=Cloudflare proxy
     - homepage.server=my-docker
     - traefik.enable=true
@@ -607,8 +726,9 @@ services:
     - traefik.http.routers.flaresolverr.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
     - traefik.http.services.flaresolverr.loadbalancer.server.url=http://gluetun:8191
   heimdall:
-    image: lscr.io/linuxserver/heimdall:latest
+    image: lscr.io/linuxserver/heimdall:v2.8.5-ls377@sha256:05814ef2ee0ad03643050133f447983b31a9f9ac87cfed1bff8ec8e21415ac88
     container_name: heimdall
+    logging: *default-logging
     restart: unless-stopped
     volumes:
     - ${FOLDER_FOR_DATA:?err}/heimdall:/config
@@ -636,7 +756,7 @@ services:
     - traefik.http.services.heimdall.loadbalancer.server.scheme=http
     - traefik.http.services.heimdall.loadbalancer.server.port=80
   homarr:
-    image: ghcr.io/ajnart/homarr:latest
+    image: ghcr.io/ajnart/homarr:0.16.1@sha256:e103abadfb527186af5b4bd43df4eff7c67afa5cd4df8e65fa97910c8840b2a9
     healthcheck:
       test:
       - CMD-SHELL
@@ -646,9 +766,9 @@ services:
       retries: 3
       start_period: 40s
     container_name: homarr
+    logging: *default-logging
     restart: unless-stopped
     volumes:
-    - /var/run/docker.sock:/var/run/docker.sock:ro
     - ${FOLDER_FOR_DATA:?err}/homarr/configs:/app/data/configs
     - ${FOLDER_FOR_DATA:?err}/homarr/icons:/app/public/icons
     - ${FOLDER_FOR_DATA:?err}/homarr/data:/data
@@ -657,10 +777,17 @@ services:
     - PGID=${PGID:?err}
     - UMASK=${UMASK:?err}
     - TZ=${TIMEZONE:?err}
+    # Docker integration through socket-proxy, which is read-only: the
+    # container list and states work, the start/stop/restart buttons do not.
+    - DOCKER_HOST=socket-proxy
+    - DOCKER_PORT=2375
     ports:
     - 127.0.0.1:${WEBUI_PORT_HOMARR:?err}:7575
     networks:
     - mediastack
+    - mediastack-socket
+    depends_on:
+    - socket-proxy
     labels:
     - homepage.group=Dashboard
     - homepage.name=Homarr
@@ -678,6 +805,7 @@ services:
   jellyfin:
     image: lscr.io/linuxserver/jellyfin:latest
     container_name: jellyfin
+    logging: *default-logging
     restart: unless-stopped
     # Off the VPN on purpose, like Plex: a media server needs reachable ports.
     networks:
@@ -686,12 +814,17 @@ services:
     - ${WEBUI_PORT_JELLYFIN:?err}:8096
     volumes:
     - ${FOLDER_FOR_MEDIA:?err}/media:/data/media
-    - /opt/jellyfin/config:/config
+    # The next two, plus qBittorrent's and Whisparr's /config and Traefik's
+    # /letsencrypt, are outside FOLDER_FOR_DATA for historical reasons. They
+    # are variables so restart.sh can create them and list them as part of
+    # the backup set; the defaults are the paths already in use, so nothing
+    # moves. See "Host paths outside FOLDER_FOR_DATA" in .env.template.
+    - ${JELLYFIN_CONFIG_DIR:-/opt/jellyfin/config}:/config
     # system.xml stores absolute CachePath/MetadataPath under /shared/media/data
     # from when Jellyfin ran on the host network. Mount that path through at the
     # same location so those paths resolve; without it Jellyfin tries to mkdir
     # /shared at the container root and dies with UnauthorizedAccessException.
-    - /shared/media/data/jellyfin:/shared/media/data/jellyfin
+    - ${JELLYFIN_LEGACY_DATA_DIR:-/shared/media/data/jellyfin}:${JELLYFIN_LEGACY_DATA_DIR:-/shared/media/data/jellyfin}
     # Several libraries (Movies, Shows, Music, xMovies) also point at host paths
     # from the same host-network era: downloads/{radarr,tv-sonarr,lidarr,
     # tv-whisparr,whisparr} and md/radarr. Mount those through at identical paths
@@ -707,7 +840,7 @@ services:
     - homepage.group=Media
     - homepage.name=Jellyfin
     - homepage.icon=jellyfin.png
-    - homepage.href=http://192.168.0.17:8096
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:8096
     - homepage.description=Media server
     - homepage.server=my-docker
     - traefik.enable=true
@@ -725,8 +858,9 @@ services:
     # :latest, so there is no earlier tag to pin around it.
     # LinuxServer's image is actively built, matches the PUID/PGID/UMASK
     # convention used across this stack, and provides Calibre as a docker-mod.
-    image: lscr.io/linuxserver/lazylibrarian:latest
+    image: lscr.io/linuxserver/lazylibrarian:a0144759-ls420@sha256:11732d72ca88945bb80e8974efa994e216c090fd9f38580975bfea301b04cd5d
     container_name: lazylibrarian
+    logging: *default-logging
     restart: unless-stopped
     depends_on:
       gluetun:
@@ -747,7 +881,7 @@ services:
     - homepage.group=Arr Apps
     - homepage.name=LazyLibrarian
     - homepage.icon=lazylibrarian.png
-    - homepage.href=http://192.168.0.17:5299
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:5299
     - homepage.description=Book and audiobook manager
     - homepage.server=my-docker
     - traefik.enable=true
@@ -757,8 +891,9 @@ services:
     - traefik.http.routers.lazylibrarian.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
     - traefik.http.services.lazylibrarian.loadbalancer.server.url=http://gluetun:5299
   lidarr:
-    image: lscr.io/linuxserver/lidarr:latest
+    image: lscr.io/linuxserver/lidarr:3.1.6.5079-ls52@sha256:d5d36bde027db0f0a220998405133b91f2e0bb72126a581677457c05a251d6e4
     container_name: lidarr
+    logging: *default-logging
     restart: unless-stopped
     depends_on:
       gluetun:
@@ -777,7 +912,7 @@ services:
     - homepage.group=Arr Apps
     - homepage.name=Lidarr
     - homepage.icon=lidarr.png
-    - homepage.href=http://192.168.0.17:8686
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:8686
     - homepage.description=Music manager
     - homepage.server=my-docker
     - traefik.enable=true
@@ -787,8 +922,9 @@ services:
     - traefik.http.routers.lidarr.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
     - traefik.http.services.lidarr.loadbalancer.server.url=http://gluetun:8686
   mylar:
-    image: lscr.io/linuxserver/mylar3:latest
+    image: lscr.io/linuxserver/mylar3:v0.11.0-ls284@sha256:2aecfd36a677b596ff2ab41ffc508ee344ef04689828f1a385fcf2f9efe5ed71
     container_name: mylar
+    logging: *default-logging
     restart: unless-stopped
     depends_on:
       gluetun:
@@ -807,7 +943,7 @@ services:
     - homepage.group=Arr Apps
     - homepage.name=Mylar
     - homepage.icon=mylar.png
-    - homepage.href=http://192.168.0.17:8090
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:8090
     - homepage.description=Comic manager
     - homepage.server=my-docker
     - traefik.enable=true
@@ -817,8 +953,9 @@ services:
     - traefik.http.routers.mylar.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
     - traefik.http.services.mylar.loadbalancer.server.url=http://gluetun:8090
   plex:
-    image: lscr.io/linuxserver/plex:latest
+    image: lscr.io/linuxserver/plex:version-1.43.6.11212-fa660d0cd@sha256:45555824a9d1559dea24d68a41fa2feed4dfccd584a87314530add33585451ea
     container_name: plex
+    logging: *default-logging
     restart: unless-stopped
     # Off the VPN on purpose: NordVPN has no port forwarding, so behind gluetun
     # Plex remote access could only relay. It now egresses on the home IP.
@@ -847,7 +984,7 @@ services:
     - homepage.group=Media
     - homepage.name=Plex
     - homepage.icon=plex.png
-    - homepage.href=http://192.168.0.17:32400/web
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:32400/web
     - homepage.description=Media server
     - homepage.server=my-docker
     - traefik.enable=true
@@ -857,8 +994,9 @@ services:
     - traefik.http.routers.plex.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
     - traefik.http.services.plex.loadbalancer.server.url=http://plex:32400
   portainer:
-    image: portainer/portainer-ce:latest
+    image: portainer/portainer-ce:2.45.5@sha256:5511b5ce4f5d40edc4cacb639e1e901cb13483caebbe921fd8b2818bfe556d6a
     container_name: portainer
+    logging: *default-logging
     restart: always
     volumes:
     - /var/run/docker.sock:/var/run/docker.sock
@@ -882,8 +1020,9 @@ services:
     - traefik.http.services.portainer.loadbalancer.server.scheme=http
     - traefik.http.services.portainer.loadbalancer.server.port=9000
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:latest
+    image: lscr.io/linuxserver/prowlarr:3.1.0.5799-ls172@sha256:425932f2e287921add8ce5378730de5120e4375f697006d948f1cd6abc209f67
     container_name: prowlarr
+    logging: *default-logging
     restart: unless-stopped
     depends_on:
       gluetun:
@@ -895,13 +1034,14 @@ services:
     - PUID=${PUID:?err}
     - PGID=${PGID:?err}
     - TZ=${TIMEZONE:?err}
-    - TP_THEME=${TP_THEME:?err} - UMASK=002
+    - TP_THEME=${TP_THEME:?err}
+    - UMASK=${UMASK:?err}
     network_mode: service:gluetun
     labels:
     - homepage.group=Arr Apps
     - homepage.name=Prowlarr
     - homepage.icon=prowlarr.png
-    - homepage.href=http://192.168.0.17:9696
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:9696
     - homepage.description=Indexer manager
     - homepage.server=my-docker
     - traefik.enable=true
@@ -917,8 +1057,9 @@ services:
       timeout: 10s
       retries: 3
       start_period: 180s
-    image: lscr.io/linuxserver/qbittorrent:latest
+    image: lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls494@sha256:28815c59056685ecaa8a5daa56c632912093f834268f29763bb51c48600167fc
     container_name: qbittorrent
+    logging: *default-logging
     restart: unless-stopped
     depends_on:
       gluetun:
@@ -926,7 +1067,7 @@ services:
         restart: true
     volumes:
     - ${FOLDER_FOR_MEDIA:?err}:/data
-    - /opt/qbittorrent/config:/config
+    - ${QBITTORRENT_CONFIG_DIR:-/opt/qbittorrent/config}:/config
     environment:
     - PUID=${PUID:?err}
     - PGID=${PGID:?err}
@@ -940,7 +1081,7 @@ services:
     - homepage.group=Downloads
     - homepage.name=qBittorrent
     - homepage.icon=qbittorrent.png
-    - homepage.href=http://192.168.0.17:8200
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:8200
     - homepage.description=Torrent client
     - homepage.server=my-docker
     - traefik.enable=true
@@ -950,8 +1091,9 @@ services:
     - traefik.http.routers.qbittorrent.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
     - traefik.http.services.qbittorrent.loadbalancer.server.url=http://gluetun:${WEBUI_PORT_QBITTORRENT:?err}
   radarr:
-    image: lscr.io/linuxserver/radarr:latest
+    image: lscr.io/linuxserver/radarr:7.0.3.10918-ls331@sha256:07d984c203ea7f124d7382cf8155b3a84737f2d7877447259c9d20b69702d994
     container_name: radarr
+    logging: *default-logging
     restart: unless-stopped
     depends_on:
       gluetun:
@@ -970,7 +1112,7 @@ services:
     - homepage.group=Arr Apps
     - homepage.name=Radarr
     - homepage.icon=radarr.png
-    - homepage.href=http://192.168.0.17:7878
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:7878
     - homepage.description=Movie manager
     - homepage.server=my-docker
     - traefik.enable=true
@@ -980,8 +1122,9 @@ services:
     - traefik.http.routers.radarr.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
     - traefik.http.services.radarr.loadbalancer.server.url=http://gluetun:7878
   readarr:
-    image: lscr.io/linuxserver/readarr:0.4.19-nightly
+    image: lscr.io/linuxserver/readarr:0.4.19-nightly@sha256:4f291128d1a5538be73c2a30473d7cdd0820e223dc8b8533b0cbc5659000dcbe
     container_name: readarr
+    logging: *default-logging
     restart: unless-stopped
     depends_on:
       gluetun:
@@ -1000,7 +1143,7 @@ services:
     - homepage.group=Arr Apps
     - homepage.name=Readarr
     - homepage.icon=readarr.png
-    - homepage.href=http://192.168.0.17:8787
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:8787
     - homepage.description=Book manager
     - homepage.server=my-docker
     - traefik.enable=true
@@ -1010,8 +1153,9 @@ services:
     - traefik.http.routers.readarr.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
     - traefik.http.services.readarr.loadbalancer.server.url=http://gluetun:8787
   sabnzbd:
-    image: lscr.io/linuxserver/sabnzbd:latest
+    image: lscr.io/linuxserver/sabnzbd:5.2.0-ls287@sha256:cdbf9cd78f076f619610afe6b426c8a56951d5f7d1a91a74aad9c4330ec9ac77
     container_name: sabnzbd
+    logging: *default-logging
     restart: unless-stopped
     depends_on:
       gluetun:
@@ -1030,7 +1174,7 @@ services:
     - homepage.group=Downloads
     - homepage.name=SABnzbd
     - homepage.icon=sabnzbd.png
-    - homepage.href=https://192.168.0.17:8100
+    - homepage.href=https://${LOCAL_DOCKER_IP:?err}:8100
     - homepage.description=Usenet client
     - homepage.server=my-docker
     - traefik.enable=true
@@ -1045,8 +1189,9 @@ services:
     - traefik.http.services.sabnzbd.loadbalancer.server.url=https://gluetun:8100
     - traefik.http.services.sabnzbd.loadbalancer.serversTransport=insecure-no-verify@file
   seerr:
-    image: ghcr.io/seerr-team/seerr:latest
+    image: ghcr.io/seerr-team/seerr:v3.5.2@sha256:aadee014b40e28cf9aa4928bc9d1183a6eb08f8c44d543cddc9efdcb16549be2
     container_name: seerr
+    logging: *default-logging
     init: true
     # The seerr image declares USER node (uid 1000), but this stack's data
     # dirs are owned by PUID:PGID (99:100), so the default user cannot write
@@ -1065,7 +1210,7 @@ services:
     labels:
     - homepage.group=Media
     - homepage.name=Jellyseerr
-    - homepage.href=http://192.168.0.17:5055
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:5055
     - homepage.icon=jellyseerr.png
     - homepage.description=Media request manager
     - homepage.server=my-docker
@@ -1077,8 +1222,9 @@ services:
     - traefik.http.services.seerr.loadbalancer.server.scheme=http
     - traefik.http.services.seerr.loadbalancer.server.port=5055
   sonarr:
-    image: lscr.io/linuxserver/sonarr:latest
+    image: lscr.io/linuxserver/sonarr:latest@sha256:b1741c12b620ed9345bafd5b0266c28ac8c44b46a3ee8548ab0f15c501d54156
     container_name: sonarr
+    logging: *default-logging
     restart: unless-stopped
     depends_on:
       gluetun:
@@ -1097,7 +1243,7 @@ services:
     - homepage.group=Arr Apps
     - homepage.name=Sonarr
     - homepage.icon=sonarr.png
-    - homepage.href=http://192.168.0.17:8989
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:8989
     - homepage.description=TV series manager
     - homepage.server=my-docker
     - traefik.enable=true
@@ -1107,25 +1253,41 @@ services:
     - traefik.http.routers.sonarr.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
     - traefik.http.services.sonarr.loadbalancer.server.url=http://gluetun:8989
   statuspage:
-    # Container status dashboard. Reads live state from the Docker socket and the
-    # homepage.* labels already on every service, so service metadata lives in one
-    # place. stdlib-only Python, so the stock image needs no extra packages.
-    image: python:3.13-alpine
+    # Container status dashboard. Reads live state from the Docker API (through
+    # socket-proxy) and the homepage.* labels already on every service, so
+    # service metadata lives in one place. stdlib-only Python, so the stock
+    # image needs no extra packages.
+    image: python:3.13.18-alpine3.25@sha256:b47659d21a60135f52f162f9a9234784dcef99bdbaf6cd57c8486bfd0eddb29d
     container_name: statuspage
+    logging: *default-logging
     restart: unless-stopped
     networks:
     - mediastack
+    - mediastack-socket
+    depends_on:
+    - socket-proxy
+    # Nothing here needs root, a writable filesystem or any capability.
+    user: 65534:65534
+    read_only: true
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
     command:
     - python3
     - /app/app.py
     environment:
     - TZ=${TIMEZONE:?err}
     - PORT=8400
+    - DOCKER_HOST=tcp://socket-proxy:2375
+    - PYTHONDONTWRITEBYTECODE=1
     volumes:
     - ./statuspage/app.py:/app/app.py:ro
-    - /var/run/docker.sock:/var/run/docker.sock:ro
+    # The page has no login and lists every container on the host, so the
+    # direct port is loopback unless APP_BIND_IP says otherwise. The named
+    # route (status.<zone>) is LAN-only through Traefik.
     ports:
-    - ${WEBUI_PORT_STATUSPAGE:-8400}:8400
+    - ${APP_BIND_IP:-127.0.0.1}:${WEBUI_PORT_STATUSPAGE:-8400}:8400
     healthcheck:
       test:
       - CMD-SHELL
@@ -1138,7 +1300,7 @@ services:
     - homepage.group=Dashboard
     - homepage.name=Status
     - homepage.icon=docker.png
-    - homepage.href=http://192.168.0.17:8400
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:8400
     - homepage.description=Container status dashboard
     - homepage.server=my-docker
     - traefik.enable=true
@@ -1155,13 +1317,16 @@ services:
     # Has its own accounts (first sign-up becomes admin). LAN route is lan-openwebui
     # in traefik-internal.yaml (lan-and-docker); the tunnel route for
     # openwebui.<zone> is gated by cloudflare Access and points at .17:8087.
-    image: ghcr.io/open-webui/open-webui:main
+    image: ghcr.io/open-webui/open-webui:main@sha256:e395a16445712837b23b3ac3a23b9c02040a06b0db9fb6a5b95e68893ee5ee6c
     container_name: open-webui
+    logging: *default-logging
     restart: unless-stopped
     networks:
     - mediastack
+    # On the LAN address, not loopback, because the Cloudflare tunnel's
+    # openwebui route points at this port (see the comment above).
     ports:
-    - 192.168.0.17:${WEBUI_PORT_OPENWEBUI:?err}:8080
+    - ${LOCAL_DOCKER_IP:?err}:${WEBUI_PORT_OPENWEBUI:?err}:8080
     environment:
     - TZ=${TIMEZONE:?err}
     - OLLAMA_BASE_URL=${OPENWEBUI_OLLAMA_URL:-http://192.168.0.160:11436}
@@ -1174,6 +1339,11 @@ services:
     # Native Authentik OIDC (fix-openwebui-oidc.py), not forward-auth: API
     # clients and the websocket never hold an Authentik cookie. The local login
     # stays; the Authentik button appears next to it. Secret in .env only.
+    # Local self-registration needs no setting here: Open WebUI switches
+    # "Enable New Sign Ups" off by itself once the first account (the admin)
+    # exists. With DEFAULT_USER_ROLE=user below, do not switch it back on in
+    # Admin Panel > Settings > General: anyone who could load the login page
+    # could then create an active account without going through Authentik.
     - ENABLE_OAUTH_SIGNUP=true
     # Authentik membership is the gate: new sign-ups get "user" instead of
     # "pending". Open WebUI persists this after first boot; change it later in
@@ -1199,13 +1369,14 @@ services:
     - homepage.group=AI
     - homepage.name=Open WebUI
     - homepage.icon=open-webui.png
-    - homepage.href=http://192.168.0.17:8087
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:8087
     - homepage.description=Chat UI for Ollama on pve7
     - homepage.server=my-docker
 
   tdarr:
-    image: ghcr.io/haveagitgat/tdarr:latest
+    image: ghcr.io/haveagitgat/tdarr:3.13.00@sha256:2a77b7a641e1d9b10e59d51b6cd3d118529f821328be4cefeb08b496704e19fc
     container_name: tdarr
+    logging: *default-logging
     restart: unless-stopped
     depends_on:
       gluetun:
@@ -1242,15 +1413,16 @@ services:
     - homepage.href=http://${LOCAL_DOCKER_IP:?err}:${WEBUI_PORT_TDARR:?err}
     - homepage.description=Transcoding Automation
   tdarr-node:
-    image: ghcr.io/haveagitgat/tdarr_node:latest
+    image: ghcr.io/haveagitgat/tdarr_node:3.13.00@sha256:7d0c749d6e96ae11038c2e01b0f8b5816404038501a57a7be963f48f37a17a63
     labels:
     - homepage.group=Media
     - homepage.name=Tdarr Node
-    - homepage.href=http://192.168.0.17:8266
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:8266
     - homepage.icon=tdarr.png
     - homepage.description=Tdarr transcoding node
     - homepage.server=my-docker
     container_name: tdarr-node
+    logging: *default-logging
     restart: unless-stopped
     depends_on:
       gluetun:
@@ -1271,7 +1443,7 @@ services:
     - serverPort=${TDARR_SERVER_PORT:?err}
     network_mode: service:gluetun
   unpackerr:
-    image: golift/unpackerr:latest
+    image: golift/unpackerr:v1.1.1@sha256:47eadf047bafaa7a7033a667673b75aec9926ea07c2fa786294a3a244ccae11f
     labels:
     - homepage.group=Downloads
     - homepage.name=Unpackerr
@@ -1279,6 +1451,7 @@ services:
     - homepage.description=Archive unpacker
     - homepage.server=my-docker
     container_name: unpackerr
+    logging: *default-logging
     restart: unless-stopped
     user: ${PUID:?err}:${PGID:?err}
     volumes:
@@ -1319,8 +1492,12 @@ services:
     - UN_WEBSERVER_UPSTREAMS=
     - UN_FOLDERS_INTERVAL=1s
     - UN_FOLDERS_BUFFER=20000
+    # The API keys only exist after each app has started once, so they cannot
+    # be required: a ":?err" here made a first deployment impossible. Empty
+    # means Unpackerr logs an auth error for that app until you fill it in
+    # (./get-apikeys.sh) and restart.
     - UN_MYLAR_0_URL=http://gluetun:8090
-    - UN_MYLAR_0_API_KEY=${UNPACKERR_MYLAR_API_KEY:?err}
+    - UN_MYLAR_0_API_KEY=${UNPACKERR_MYLAR_API_KEY:-}
     - UN_MYLAR_0_PATHS_0=/data/torrents/comics
     - UN_MYLAR_0_PROTOCOLS=torrent
     - UN_MYLAR_0_TIMEOUT=10s
@@ -1328,7 +1505,7 @@ services:
     - UN_MYLAR_0_DELETE_ORIG=false
     - UN_MYLAR_0_SYNCTHING=false
     - UN_SONARR_0_URL=http://gluetun:8989
-    - UN_SONARR_0_API_KEY=${UNPACKERR_SONARR_API_KEY:?err}
+    - UN_SONARR_0_API_KEY=${UNPACKERR_SONARR_API_KEY:-}
     - UN_SONARR_0_PATHS_0=/data/torrents/anime
     - UN_SONARR_0_PATHS_1=/data/torrents/tv
     - UN_SONARR_0_PROTOCOLS=torrent
@@ -1337,7 +1514,7 @@ services:
     - UN_SONARR_0_DELETE_ORIG=false
     - UN_SONARR_0_SYNCTHING=false
     - UN_RADARR_0_URL=http://gluetun:7878
-    - UN_RADARR_0_API_KEY=${UNPACKERR_RADARR_API_KEY:?err}
+    - UN_RADARR_0_API_KEY=${UNPACKERR_RADARR_API_KEY:-}
     - UN_RADARR_0_PATHS_0=/data/torrents/movies
     - UN_RADARR_0_PROTOCOLS=torrent
     - UN_RADARR_0_TIMEOUT=10s
@@ -1345,7 +1522,7 @@ services:
     - UN_RADARR_0_DELETE_ORIG=false
     - UN_RADARR_0_SYNCTHING=false
     - UN_LIDARR_0_URL=http://gluetun:8686
-    - UN_LIDARR_0_API_KEY=${UNPACKERR_LIDARR_API_KEY:?err}
+    - UN_LIDARR_0_API_KEY=${UNPACKERR_LIDARR_API_KEY:-}
     - UN_LIDARR_0_PATHS_0=/data/torrents/music
     - UN_LIDARR_0_PROTOCOLS=torrent
     - UN_LIDARR_0_TIMEOUT=10s
@@ -1353,7 +1530,7 @@ services:
     - UN_LIDARR_0_DELETE_ORIG=false
     - UN_LIDARR_0_SYNCTHING=false
     - UN_READARR_0_URL=http://gluetun:8787
-    - UN_READARR_0_API_KEY=${UNPACKERR_READARR_API_KEY:?err}
+    - UN_READARR_0_API_KEY=${UNPACKERR_READARR_API_KEY:-}
     - UN_READARR_0_PATHS_0=/data/torrents/books
     - UN_READARR_0_PROTOCOLS=torrent
     - UN_READARR_0_TIMEOUT=10s
@@ -1361,7 +1538,7 @@ services:
     - UN_READARR_0_DELETE_ORIG=false
     - UN_READARR_0_SYNCTHING=false
     - UN_WHISPARR_0_URL=http://gluetun:6969
-    - UN_WHISPARR_0_API_KEY=${UNPACKERR_WHISPARR_API_KEY:?err}
+    - UN_WHISPARR_0_API_KEY=${UNPACKERR_WHISPARR_API_KEY:-}
     - UN_WHISPARR_0_PATHS_0=/data/torrents/xxx
     - UN_WHISPARR_0_PROTOCOLS=torrent
     - UN_WHISPARR_0_TIMEOUT=10s
@@ -1377,34 +1554,16 @@ services:
     - UN_FOLDER_0_DISABLE_LOG=false
     - UN_FOLDER_0_MOVE_BACK=false
     - UN_FOLDER_0_EXTRACT_ISOS=false
-    - UN_WEBHOOK_0_URL=https://notifiarr.com/api/v1/notification/unpackerr/api_key_from_notifiarr_com
-    - UN_WEBHOOK_0_NAME=
-    - UN_WEBHOOK_0_SILENT=false
-    - UN_WEBHOOK_0_EVENTS_0=1
-    - UN_WEBHOOK_0_EVENTS_1=4
-    - UN_WEBHOOK_0_EVENTS_2=6
-    - UN_WEBHOOK_0_NICKNAME=Unpackerr
-    - UN_WEBHOOK_0_CHANNEL=
-    - UN_WEBHOOK_0_EXCLUDE_0=readarr
-    - UN_WEBHOOK_0_EXCLUDE_1=lidarr
-    - UN_WEBHOOK_0_TEMPLATE_PATH=
-    - UN_WEBHOOK_0_TEMPLATE=
-    - UN_WEBHOOK_0_IGNORE_SSL=false
-    - UN_WEBHOOK_0_TIMEOUT=10s
-    - UN_WEBHOOK_0_CONTENT_TYPE=application/json
-    - UN_CMDHOOK_0_COMMAND=/data/torrents/unpackerr.sh
-    - UN_CMDHOOK_0_NAME=
-    - UN_CMDHOOK_0_SHELL=false
-    - UN_CMDHOOK_0_SILENT=false
-    - UN_CMDHOOK_0_EVENTS_0=1
-    - UN_CMDHOOK_0_EVENTS_1=4
-    - UN_CMDHOOK_0_EVENTS_2=7
-    - UN_CMDHOOK_0_EXCLUDE_0=readarr
-    - UN_CMDHOOK_0_EXCLUDE_1=lidarr
-    - UN_CMDHOOK_0_TIMEOUT=10s
+    # No webhook and no command hook. Upstream's sample posted every event to
+    # notifiarr.com with the literal placeholder key, and ran
+    # /data/torrents/unpackerr.sh - a path inside the download directory, which
+    # every download client can write to. If you want a command hook, put the
+    # script under /config (${FOLDER_FOR_DATA}/unpackerr) and add
+    # UN_CMDHOOK_0_COMMAND=/config/<script> here.
   whisparr:
-    image: ghcr.io/hotio/whisparr:nightly
+    image: ghcr.io/hotio/whisparr:nightly-2.0.0.2130@sha256:13f14e5cd86012f775cc07fe672cd279a295ef41605b8fc3ebfb47583bf50eac
     container_name: whisparr
+    logging: *default-logging
     restart: unless-stopped
     depends_on:
       gluetun:
@@ -1412,7 +1571,7 @@ services:
         restart: true
     volumes:
     - ${FOLDER_FOR_MEDIA:?err}:/data
-    - /opt/appdata/whisparr:/config
+    - ${WHISPARR_CONFIG_DIR:-/opt/appdata/whisparr}:/config
     environment:
     - PUID=99
     - PGID=100
@@ -1423,7 +1582,7 @@ services:
     # - homepage.group=Arr Apps
     # - homepage.name=Whisparr
     # - homepage.icon=whisparr.png
-    # - homepage.href=http://192.168.0.17:6969
+    # - homepage.href=http://${LOCAL_DOCKER_IP:?err}:6969
     # - homepage.description=Adult content manager
     # - homepage.server=my-docker
     - traefik.enable=true
@@ -1434,15 +1593,16 @@ services:
     - traefik.http.services.whisparr.loadbalancer.server.url=http://gluetun:6969
   playarr:
     container_name: playarr
-    image: ghcr.io/dylanblokhuis/playarr-server:master
+    logging: *default-logging
+    image: ghcr.io/dylanblokhuis/playarr-server:master@sha256:0524406cd21a859d0ddf72f8c2a0f443a5a0ff5c6b681b73a8bf9097ef00f7e5
     restart: unless-stopped
     ports:
     - 127.0.0.1:38000:8000
     environment:
-    - SONARR_ADDRESS=http://${LOCAL_DOCKER_IP:?err}:8989
-    - SONARR_API_KEY=${UNPACKERR_SONARR_API_KEY:?err}
-    - RADARR_ADDRESS=http://${LOCAL_DOCKER_IP:?err}:7878
-    - RADARR_API_KEY=${UNPACKERR_RADARR_API_KEY:?err}
+    - SONARR_ADDRESS=http://gluetun:8989
+    - SONARR_API_KEY=${UNPACKERR_SONARR_API_KEY:-}
+    - RADARR_ADDRESS=http://gluetun:7878
+    - RADARR_API_KEY=${UNPACKERR_RADARR_API_KEY:-}
     volumes:
     - ${FOLDER_FOR_MEDIA:?err}/media/tv:/tv
     - ${FOLDER_FOR_MEDIA:?err}/media/movies:/movies
