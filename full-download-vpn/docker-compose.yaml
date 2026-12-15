@@ -781,6 +781,10 @@ services:
     # container list and states work, the start/stop/restart buttons do not.
     - DOCKER_HOST=socket-proxy
     - DOCKER_PORT=2375
+    # Next.js listens only on the address $HOSTNAME resolves to. Homarr is on
+    # two networks, and that address landed on mediastack-socket, so Traefik
+    # (on mediastack) got 502. Listen on every interface instead.
+    - HOSTNAME=0.0.0.0
     ports:
     - 127.0.0.1:${WEBUI_PORT_HOMARR:?err}:7575
     networks:
@@ -1002,7 +1006,8 @@ services:
     - /var/run/docker.sock:/var/run/docker.sock
     - ${FOLDER_FOR_DATA:?err}/portainer:/data
     ports:
-    - 127.0.0.1:${WEBUI_PORT_PORTAINER:?err}:9000
+    # On the LAN like the other admin UIs that bind to APP_BIND_IP.
+    - ${APP_BIND_IP:-127.0.0.1}:${WEBUI_PORT_PORTAINER:?err}:9000
     networks:
     - mediastack
     labels:
