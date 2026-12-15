@@ -23,3 +23,7 @@ acme.json
 
 # Agent worktrees
 .claude/
+
+# Cloudflare Worker tooling (package.json, wrangler.jsonc)
+node_modules/
+.wrangler/
