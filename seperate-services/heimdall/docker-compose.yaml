@@ -54,7 +54,7 @@ services:
     labels:
     - homepage.group=Dashboard
     - homepage.name=Heimdall
-    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:2080
+    - homepage.href=https://heimdall.asbblog.com
     - homepage.icon=heimdall.png
     - homepage.description=Application dashboard
     - homepage.server=my-docker

@@ -81,7 +81,7 @@ services:
     labels:
     - homepage.group=Dashboard
     - homepage.name=Homarr
-    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:3200
+    - homepage.href=https://homarr.asbblog.com
     - homepage.icon=homarr.png
     - homepage.description=Home dashboard
     - homepage.server=my-docker

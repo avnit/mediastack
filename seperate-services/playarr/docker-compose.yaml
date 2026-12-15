@@ -56,6 +56,5 @@ services:
     - homepage.group=Arr Apps
     - homepage.name=Playarr
     - homepage.icon=readarr.png
-    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:38000
     - homepage.description=Media player manager
     - homepage.server=my-docker

@@ -75,7 +75,7 @@ services:
     - homepage.group=Security
     - homepage.name=Traefik
     - homepage.icon=traefik.png
-    - homepage.href=https://traefik.${CLOUDFLARE_DNS_ZONE:?err}/dashboard/
+    - homepage.href=https://traefik.asbblog.com
     - homepage.description=Reverse proxy
     - homepage.server=my-docker
     - traefik.enable=true
