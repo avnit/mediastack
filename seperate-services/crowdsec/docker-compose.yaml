@@ -72,6 +72,5 @@ services:
     - homepage.group=Security
     - homepage.name=CrowdSec
     - homepage.icon=crowdsec.png
-    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:9080
     - homepage.description=Intrusion prevention
     - homepage.server=my-docker

@@ -56,7 +56,7 @@ services:
     - homepage.group=Monitoring
     - homepage.name=Prometheus
     - homepage.icon=prometheus.png
-    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:9090
+    - homepage.href=https://prometheus.asbblog.com
     - homepage.description=Metrics database
     - homepage.server=my-docker
     - traefik.enable=true

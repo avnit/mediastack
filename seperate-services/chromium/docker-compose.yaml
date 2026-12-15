@@ -58,7 +58,7 @@ services:
     - homepage.group=Remote Access
     - homepage.name=Chromium
     - homepage.icon=chromium.png
-    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:3650
+    - homepage.href=https://chromium.asbblog.com
     - homepage.description=Cloud browser
     - homepage.server=my-docker
     - traefik.enable=true

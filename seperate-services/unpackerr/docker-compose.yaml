@@ -40,7 +40,6 @@ services:
     labels:
     - homepage.group=Downloads
     - homepage.name=Unpackerr
-    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:5656
     - homepage.icon=unpackerr.png
     - homepage.description=Archive unpacker
     - homepage.server=my-docker

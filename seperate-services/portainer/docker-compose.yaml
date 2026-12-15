@@ -51,7 +51,7 @@ services:
     - homepage.group=Infrastructure
     - homepage.name=Portainer
     - homepage.icon=portainer.png
-    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:9000
+    - homepage.href=https://portainer.asbblog.com
     - homepage.description=Container manager
     - homepage.server=my-docker
     - traefik.enable=true

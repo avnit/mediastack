@@ -71,7 +71,7 @@ services:
     - homepage.group=Infrastructure
     - homepage.name=DDNS Updater
     - homepage.icon=ddns-updater.png
-    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:8310
+    - homepage.href=https://ddns-updater.asbblog.com
     - homepage.description=Dynamic DNS
     - homepage.server=my-docker
     - traefik.enable=true

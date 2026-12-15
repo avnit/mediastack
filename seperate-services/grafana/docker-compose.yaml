@@ -56,7 +56,7 @@ services:
     - homepage.group=Monitoring
     - homepage.name=Grafana
     - homepage.icon=grafana.png
-    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:3800
+    - homepage.href=https://grafana.asbblog.com
     - homepage.description=Metrics dashboards
     - homepage.server=my-docker
     - traefik.enable=true
