@@ -1356,7 +1356,7 @@ ERROR default route not found: in 4 route(s)
 
 That message names the symptom, not the cause. Because ~30 host ports and every media application share gluetun's namespace via `network_mode: service:gluetun`, one conflict takes down Plex, Jellyfin, qBittorrent, SABnzbd, the *arr suite, Bazarr, Tdarr and FlareSolverr at once.
 
-`restart.sh` now runs `check_port_conflicts()` after `cleanup_containers()` and refuses to start if a non-Docker process owns a published port.
+`restart.sh` now runs `check_port_conflicts()` after `cleanup_containers()` and refuses to start if a non-Docker process owns a published port. (`cleanup_containers()` itself now stops and removes only this compose project's containers; it used to remove every container on the host.)
 
 ### Diagnosing "default route not found"
 
@@ -1415,7 +1415,7 @@ ERR Error while creating certificate store
 
 Every `secureweb` route then serves Traefik's self-signed certificate. The downstream symptom is confusing — Tailscale cannot reach Headscale and reports `tls: unrecognized name`, which reads like a DNS or SNI problem rather than a file mode.
 
-One defence is in place: `restart.sh` sets `600` after its recursive `chmod`. A `traefik-init` sidecar that re-asserted the mode on every container start was added in September 2026 and removed again in commit `36fcc9a` (2026-11-06), so a plain `docker compose up -d` after something loosens `acme.json` will reproduce this failure until `restart.sh` is run or the mode is fixed by hand (`chmod 600 /opt/data/traefik/letsencrypt/acme.json`).
+One defence is in place: `restart.sh` sets `600` (owner root) on `acme.json` in the directory Traefik actually mounts as `/letsencrypt`: `TRAEFIK_ACME_DIR`, `/opt/traefik/letsencrypt` unless `.env` says otherwise. Until December 2026 it guarded `$FOLDER_FOR_DATA/traefik/letsencrypt/acme.json` instead, a file nothing reads, and the recursive `chmod` that used to loosen things on every run is gone (it is now the explicit `./restart.sh --fix-permissions`). A `traefik-init` sidecar that re-asserted the mode on every container start was added in September 2026 and removed again in commit `36fcc9a` (2026-11-06), so a plain `docker compose up -d` after something loosens `acme.json` will reproduce this failure until `restart.sh` is run or the mode is fixed by hand (`chmod 600 /opt/traefik/letsencrypt/acme.json`).
 
 ### CrowdSec: null YAML documents in the acquisition file
 

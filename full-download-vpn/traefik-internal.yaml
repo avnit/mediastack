@@ -1,12 +1,21 @@
 #########################################################################
-# internal.yaml — split-horizon LAN routes for <name>.asbblog.com
+# internal.yaml — split-horizon LAN routes for <name>.__DNS_ZONE__
 # Generated Sep 03 2026 from the Cloudflare Tunnel published-routes list.
 # Sep 05 2026: added lan-unifi (UCG Fiber .1) so Homarr can reach UniFi via the LE cert.
-# UniFi resolves these names to 192.168.0.17 on the LAN only; off-LAN the
-# public Cloudflare record wins.  TLS: *.asbblog.com Let's Encrypt wildcard.
+# UniFi resolves these names to the Docker host on the LAN only; off-LAN the
+# public Cloudflare record wins.  TLS: *.__DNS_ZONE__ Let's Encrypt wildcard.
 # Router names are prefixed lan- and carry priority 100 so they beat any
 # docker-label router for the same Host (grafana/portainer).
-# Chain: lan-only (ipAllowList) + security-headers@file.  No Authentik/CrowdSec on LAN.
+#
+# Chain on every router: one gate (authentik-forwardauth, or lan-only /
+# lan-and-docker where a comment says why), then security-headers, then
+# traefik-bouncer. The bouncer costs LAN clients nothing (they are in its
+# clientTrustedIPs) and judges tunnel clients on their real address.
+#
+# Do not copy this file into place by hand: ./install-traefik-config.sh fills
+# in __DNS_ZONE__, __DOCKER_HOST_IP__ and __DOCKER_GATEWAY__ from .env.
+# Backends in this compose project are addressed by container name; backends
+# in other projects on the same host by __DOCKER_HOST_IP__.
 #########################################################################
 http:
   middlewares:
@@ -19,10 +28,20 @@ http:
         - 10.100.0.0/22
         - 127.0.0.1/32
     lan-and-docker:
-      # lan-only plus the mediastack bridge (DOCKER_SUBNET). Tailscale runs as a
-      # container and reaches headscale.asbblog.com through traefik, so its
-      # requests arrive from the bridge gateway 172.28.10.1 and lan-only rejects
-      # them with 403 before any backend is contacted.
+      # lan-only plus the mediastack bridge GATEWAY (DOCKER_GATEWAY), which is
+      # the source address of two kinds of request:
+      #   - a container that reaches Traefik through the published port, and
+      #   - everything cloudflared relays from the Internet.
+      #
+      # So this is NOT a LAN-only gate: any tunnel hostname pointed at Traefik
+      # passes it, and Cloudflare Access is then the only thing in front of
+      # the application's own login. Use lan-only for anything that must never
+      # be reachable through the tunnel.
+      #
+      # It used to allow the whole bridge subnet, which also admitted every
+      # container that connected to Traefik's bridge address directly. None
+      # needs that: they resolve these names to the Docker host and arrive
+      # from the gateway like everything else.
       ipAllowList:
         sourceRange:
         - 192.168.0.0/24
@@ -30,10 +49,10 @@ http:
         - 100.64.0.0/10
         - 10.100.0.0/22
         - 127.0.0.1/32
-        - 172.28.10.0/24
+        - __DOCKER_GATEWAY__/32
   routers:
     lan-tools:
-      rule: Host(`tools.asbblog.com`)
+      rule: Host(`tools.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -41,8 +60,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-casaos:
-      rule: Host(`casaos.asbblog.com`)
+      rule: Host(`casaos.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -50,8 +70,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-jelly:
-      rule: Host(`jelly.asbblog.com`)
+      rule: Host(`jelly.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -59,8 +80,9 @@ http:
       middlewares:
       - lan-and-docker
       - security-headers@file
+      - traefik-bouncer@file
     lan-qb:
-      rule: Host(`qb.asbblog.com`)
+      rule: Host(`qb.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -68,8 +90,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-transmission:
-      rule: Host(`transmission.asbblog.com`)
+      rule: Host(`transmission.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -77,8 +100,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-homepage:
-      rule: Host(`homepage.asbblog.com`)
+      rule: Host(`homepage.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -86,8 +110,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-radarr2:
-      rule: Host(`radarr2.asbblog.com`)
+      rule: Host(`radarr2.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -95,8 +120,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-lidarr2:
-      rule: Host(`lidarr2.asbblog.com`)
+      rule: Host(`lidarr2.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -104,8 +130,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-sonarr2:
-      rule: Host(`sonarr2.asbblog.com`)
+      rule: Host(`sonarr2.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -113,8 +140,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-qb2:
-      rule: Host(`qb2.asbblog.com`)
+      rule: Host(`qb2.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -122,8 +150,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-portainer:
-      rule: Host(`portainer.asbblog.com`)
+      rule: Host(`portainer.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -131,8 +160,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-music:
-      rule: Host(`music.asbblog.com`)
+      rule: Host(`music.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -140,8 +170,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-jacket:
-      rule: Host(`jacket.asbblog.com`)
+      rule: Host(`jacket.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -149,8 +180,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-unraid:
-      rule: Host(`unraid.asbblog.com`)
+      rule: Host(`unraid.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -158,8 +190,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-grafana:
-      rule: Host(`grafana.asbblog.com`)
+      rule: Host(`grafana.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -167,8 +200,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-umbrel:
-      rule: Host(`umbrel.asbblog.com`)
+      rule: Host(`umbrel.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -176,14 +210,15 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-vault1:
       # No forward-auth here: Vaultwarden (unraid .95) does its own login with
       # native SSO against authentik (fix-vaultwarden-oidc.py). The browser
       # extension and the desktop/mobile apps send a Vaultwarden bearer token,
       # never an authentik cookie, so forward-auth 302'd every /api and
       # /identity call. Externally cloudflare Access gates it.
-      # lan-and-docker, not lan-only: tunnel traffic arrives from 172.28.10.1.
-      rule: Host(`vault1.asbblog.com`)
+      # lan-and-docker, not lan-only: tunnel traffic arrives from the bridge gateway.
+      rule: Host(`vault1.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -191,8 +226,9 @@ http:
       middlewares:
       - lan-and-docker
       - security-headers@file
+      - traefik-bouncer@file
     lan-calibre:
-      rule: Host(`calibre.asbblog.com`)
+      rule: Host(`calibre.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -200,8 +236,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-calibre2:
-      rule: Host(`calibre2.asbblog.com`)
+      rule: Host(`calibre2.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -209,8 +246,9 @@ http:
       middlewares:
       - authentik-forwardauth-basic@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-dockhand:
-      rule: Host(`dockhand.asbblog.com`)
+      rule: Host(`dockhand.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -218,8 +256,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-docker:
-      rule: Host(`docker.asbblog.com`)
+      rule: Host(`docker.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -227,8 +266,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-pve:
-      rule: Host(`pve.asbblog.com`)
+      rule: Host(`pve.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -236,8 +276,9 @@ http:
       middlewares:
       - lan-and-docker
       - security-headers@file
+      - traefik-bouncer@file
     lan-unifi:
-      rule: Host(`unifi.asbblog.com`)
+      rule: Host(`unifi.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -245,13 +286,14 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-immich:
       # No forward-auth here: Immich does its own login (native OIDC against
       # authentik, see fix-immich-oidc.py). The mobile app sends only an Immich
       # bearer token, never an authentik cookie, so forward-auth 302'd every
       # /api call (uploads, validateToken, socket.io) to the login page.
-      # lan-and-docker, not lan-only: tunnel traffic arrives from 172.28.10.1.
-      rule: Host(`immich.asbblog.com`)
+      # lan-and-docker, not lan-only: tunnel traffic arrives from the bridge gateway.
+      rule: Host(`immich.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -259,12 +301,14 @@ http:
       middlewares:
       - lan-and-docker
       - security-headers@file
+      - traefik-bouncer@file
     lan-openwebui:
-      # LAN twin of the tunnel's openwebui.asbblog.com route. Backend is the
-      # open-webui container in this stack (published on .17:8087), which replaced
+      # LAN twin of the tunnel's openwebui.__DNS_ZONE__ route. Backend is the
+      # open-webui container in this stack (reached by name here; the tunnel
+      # uses its published port 8087 on the Docker host), which replaced
       # the 2024-era ollama-webui on unraid .95. Open WebUI has its own login;
       # externally cloudflare Access gates it.
-      rule: Host(`openwebui.asbblog.com`)
+      rule: Host(`openwebui.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -272,13 +316,14 @@ http:
       middlewares:
       - lan-and-docker
       - security-headers@file
+      - traefik-bouncer@file
     lan-ollama:
       # Ollama API for LAN consumers (n8n, Open WebUI, ...) via one hostname.
       # Backend is the nginx relay on pve7 (:11436 -> NVPAIR ollama-proxy on
       # loopback); that relay and the pve7 firewall allowlist .17 for this.
       # Ollama has no auth of its own, so lan-and-docker is the only gate on
       # the LAN; externally the tunnel route is gated by cloudflare Access.
-      rule: Host(`ollama.asbblog.com`)
+      rule: Host(`ollama.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -286,8 +331,9 @@ http:
       middlewares:
       - lan-and-docker
       - security-headers@file
+      - traefik-bouncer@file
     lan-readarr3:
-      rule: Host(`readarr3.asbblog.com`)
+      rule: Host(`readarr3.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -295,8 +341,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-sonarr3:
-      rule: Host(`sonarr3.asbblog.com`)
+      rule: Host(`sonarr3.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -304,8 +351,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-prowlarr3:
-      rule: Host(`prowlarr3.asbblog.com`)
+      rule: Host(`prowlarr3.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -313,8 +361,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-qb3:
-      rule: Host(`qb3.asbblog.com`)
+      rule: Host(`qb3.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -322,8 +371,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-radarr3:
-      rule: Host(`radarr3.asbblog.com`)
+      rule: Host(`radarr3.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -331,8 +381,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-homarr3:
-      rule: Host(`homarr3.asbblog.com`)
+      rule: Host(`homarr3.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -340,8 +391,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-homepage2:
-      rule: Host(`homepage2.asbblog.com`)
+      rule: Host(`homepage2.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -349,8 +401,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-jellyseerr:
-      rule: Host(`jellyseerr.asbblog.com`)
+      rule: Host(`jellyseerr.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -358,8 +411,9 @@ http:
       middlewares:
       - lan-and-docker
       - security-headers@file
+      - traefik-bouncer@file
     lan-jellyfin3:
-      rule: Host(`jellyfin3.asbblog.com`)
+      rule: Host(`jellyfin3.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -367,8 +421,9 @@ http:
       middlewares:
       - lan-and-docker
       - security-headers@file
+      - traefik-bouncer@file
     lan-lidarr3:
-      rule: Host(`lidarr3.asbblog.com`)
+      rule: Host(`lidarr3.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -376,8 +431,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-truenas1:
-      rule: Host(`truenas1.asbblog.com`)
+      rule: Host(`truenas1.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -385,8 +441,9 @@ http:
       middlewares:
       - lan-and-docker
       - security-headers@file
+      - traefik-bouncer@file
     lan-nas:
-      rule: Host(`nas.asbblog.com`)
+      rule: Host(`nas.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -394,8 +451,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-file:
-      rule: Host(`file.asbblog.com`)
+      rule: Host(`file.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -403,8 +461,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-immich2:
-      rule: Host(`immich2.asbblog.com`)
+      rule: Host(`immich2.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -412,8 +471,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-hdhome:
-      rule: Host(`hdhome.asbblog.com`)
+      rule: Host(`hdhome.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -421,9 +481,10 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     # Nod (n8n personal agent) on 192.168.0.215 via its Caddy hop :4312. LAN/Tailscale only; Nod has its own token. (2026-11-22)
     lan-nod:
-      rule: Host(`nod.asbblog.com`)
+      rule: Host(`nod.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -431,8 +492,9 @@ http:
       middlewares:
       - lan-only
       - security-headers@file
+      - traefik-bouncer@file
     lan-n8n:
-      rule: Host(`n8n.asbblog.com`)
+      rule: Host(`n8n.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -440,18 +502,20 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     # Claude.ai MCP connector: OAuth discovery/DCR/token + MCP endpoint bypass Authentik.
     # n8n authenticates these itself. /mcp-oauth/authorize stays behind Authentik. (2026-11-14)
     lan-n8n-mcp:
-      rule: 'Host(`n8n.asbblog.com`) && (PathPrefix(`/.well-known/oauth-`) || Path(`/mcp-oauth/register`) || Path(`/mcp-oauth/token`) || PathPrefix(`/mcp-server/`))'
+      rule: 'Host(`n8n.__DNS_ZONE__`) && (PathPrefix(`/.well-known/oauth-`) || Path(`/mcp-oauth/register`) || Path(`/mcp-oauth/token`) || PathPrefix(`/mcp-server/`))'
       entryPoints:
       - secureweb
       priority: 200
       service: lan-n8n
       middlewares:
       - security-headers@file
+      - traefik-bouncer@file
     lan-speedtest:
-      rule: Host(`speedtest.asbblog.com`)
+      rule: Host(`speedtest.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -459,8 +523,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-pve7:
-      rule: Host(`pve7.asbblog.com`)
+      rule: Host(`pve7.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -468,8 +533,9 @@ http:
       middlewares:
       - lan-and-docker
       - security-headers@file
+      - traefik-bouncer@file
     lan-pve4:
-      rule: Host(`pve4.asbblog.com`)
+      rule: Host(`pve4.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -477,8 +543,9 @@ http:
       middlewares:
       - lan-and-docker
       - security-headers@file
+      - traefik-bouncer@file
     lan-pve6:
-      rule: Host(`pve6.asbblog.com`)
+      rule: Host(`pve6.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -486,8 +553,9 @@ http:
       middlewares:
       - lan-and-docker
       - security-headers@file
+      - traefik-bouncer@file
     lan-hermes:
-      rule: Host(`hermes.asbblog.com`)
+      rule: Host(`hermes.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -495,11 +563,12 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-stores:
       # No forward-auth here: this is the public store front, so visitors must
       # not be sent to the authentik login. lan-and-docker, not lan-only: tunnel
       # traffic arrives from the docker bridge.
-      rule: Host(`stores.asbblog.com`)
+      rule: Host(`stores.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -507,8 +576,9 @@ http:
       middlewares:
       - lan-and-docker
       - security-headers@file
+      - traefik-bouncer@file
     lan-hermes2:
-      rule: Host(`hermes2.asbblog.com`)
+      rule: Host(`hermes2.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -516,8 +586,9 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
     lan-movies:
-      rule: Host(`movies.asbblog.com`)
+      rule: Host(`movies.__DNS_ZONE__`)
       entryPoints:
       - secureweb
       priority: 100
@@ -525,6 +596,7 @@ http:
       middlewares:
       - authentik-forwardauth@file
       - security-headers@file
+      - traefik-bouncer@file
   services:
     lan-tools:
       loadBalancer:
@@ -575,7 +647,7 @@ http:
       loadBalancer:
         passHostHeader: true
         servers:
-        - url: http://192.168.0.17:8200
+        - url: http://gluetun:8200
     lan-portainer:
       loadBalancer:
         passHostHeader: true
@@ -633,7 +705,7 @@ http:
         # publishes container port 3000 as 3081.
         passHostHeader: true
         servers:
-        - url: http://192.168.0.17:3081
+        - url: http://__DOCKER_HOST_IP__:3081
     lan-docker:
       loadBalancer:
         passHostHeader: true
@@ -660,7 +732,7 @@ http:
       loadBalancer:
         passHostHeader: true
         servers:
-        - url: http://192.168.0.17:8087
+        - url: http://open-webui:8080
     lan-ollama:
       loadBalancer:
         # nginx on pve7 rewrites Host to 127.0.0.1:11434 for the proxy anyway
@@ -671,27 +743,27 @@ http:
       loadBalancer:
         passHostHeader: true
         servers:
-        - url: http://192.168.0.17:8787
+        - url: http://gluetun:8787
     lan-sonarr3:
       loadBalancer:
         passHostHeader: true
         servers:
-        - url: http://192.168.0.17:8989
+        - url: http://gluetun:8989
     lan-prowlarr3:
       loadBalancer:
         passHostHeader: true
         servers:
-        - url: http://192.168.0.17:9696
+        - url: http://gluetun:9696
     lan-qb3:
       loadBalancer:
         passHostHeader: true
         servers:
-        - url: http://192.168.0.17:8200
+        - url: http://gluetun:8200
     lan-radarr3:
       loadBalancer:
         passHostHeader: true
         servers:
-        - url: http://192.168.0.17:7878
+        - url: http://gluetun:7878
     lan-homarr3:
       loadBalancer:
         passHostHeader: true
@@ -701,22 +773,22 @@ http:
       loadBalancer:
         passHostHeader: true
         servers:
-        - url: http://192.168.0.17:3000
+        - url: http://__DOCKER_HOST_IP__:3000
     lan-jellyseerr:
       loadBalancer:
         passHostHeader: true
         servers:
-        - url: http://192.168.0.17:5055
+        - url: http://gluetun:5055
     lan-jellyfin3:
       loadBalancer:
         passHostHeader: true
         servers:
-        - url: http://192.168.0.17:8096
+        - url: http://jellyfin:8096
     lan-lidarr3:
       loadBalancer:
         passHostHeader: true
         servers:
-        - url: http://192.168.0.17:8686
+        - url: http://gluetun:8686
     lan-truenas1:
       loadBalancer:
         passHostHeader: true
@@ -761,7 +833,7 @@ http:
       loadBalancer:
         passHostHeader: true
         servers:
-        - url: http://192.168.0.17:33080
+        - url: http://__DOCKER_HOST_IP__:33080
     lan-pve7:
       loadBalancer:
         passHostHeader: true
@@ -789,7 +861,7 @@ http:
       loadBalancer:
         passHostHeader: true
         servers:
-        - url: http://192.168.0.17:18001
+        - url: http://__DOCKER_HOST_IP__:18001
     lan-hermes2:
       loadBalancer:
         passHostHeader: true

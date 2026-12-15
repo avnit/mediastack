@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd ~/mediastack/full-download-vpn
-cp -n .env .env.bak.$(date +%F) || true
+cd "$( dirname "${BASH_SOURCE[0]}" )"
+# The backup holds every secret .env does: owner-only.
+cp -n .env ".env.bak.$(date +%F)" || true
+chmod 600 ".env.bak.$(date +%F)" 2>/dev/null || true
 
 : "${NORD_TOKEN:?export NORD_TOKEN first}"
 [ ${#NORD_TOKEN} -eq 64 ] || { echo "NORD_TOKEN wrong length (${#NORD_TOKEN}) — need 64-hex access token"; exit 1; }
