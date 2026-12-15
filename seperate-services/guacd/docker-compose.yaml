@@ -1,0 +1,51 @@
+# guacd - one service of the MediaStack, split out of
+# ../../full-download-vpn/docker-compose.yaml by ../split-compose.py.
+#
+# ../master-deploy.sh brings the folders up in dependency order.
+# "docker compose up -d" in this folder also works once what this service
+# needs is running: postgresql (healthy)
+#
+# Every folder uses the same compose project as the single-file stack
+# (COMPOSE_PROJECT_NAME in .env, otherwise the name below). Containers,
+# networks and the database volume are therefore the same ones, not copies.
+# Never add --remove-orphans to a command in this folder: to this file
+# every other service is an orphan, and the flag would remove them all.
+#
+# ../split-compose.py regenerates this file from the single-file stack and
+# overwrites anything edited here.
+name: mediastack
+
+# Bounded container logs for every service. Without this the json-file driver
+# keeps one unbounded file per container under /var/lib/docker.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+networks:
+  # Front network: Traefik and everything it routes to.
+  mediastack:
+    name: mediastack
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+      - subnet: ${DOCKER_SUBNET:?err}
+        gateway: ${DOCKER_GATEWAY:?err}
+
+services:
+  guacd:
+    image: guacamole/guacd:latest@sha256:0c77c2c79845c460d69f877fb7ee72cabe81853a54af446f3298e4799f888d8c
+    container_name: guacd
+    logging: *default-logging
+    restart: unless-stopped
+    user: ${PUID:?err}:${PGID:?err}
+    # Needs postgresql (healthy). depends_on cannot point into another
+    # compose file, so ../master-deploy.sh starts and waits for it instead.
+    networks:
+    - mediastack
+    ports:
+    - 127.0.0.1:${GUACD_PORT:?err}:4822
+    environment:
+    - TZ=${TIMEZONE:?err}

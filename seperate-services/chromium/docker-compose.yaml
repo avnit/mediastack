@@ -1,0 +1,70 @@
+# chromium - one service of the MediaStack, split out of
+# ../../full-download-vpn/docker-compose.yaml by ../split-compose.py.
+#
+# ../master-deploy.sh brings the folders up in dependency order.
+# "docker compose up -d" in this folder also works once what this service
+# needs is running: nothing
+#
+# Every folder uses the same compose project as the single-file stack
+# (COMPOSE_PROJECT_NAME in .env, otherwise the name below). Containers,
+# networks and the database volume are therefore the same ones, not copies.
+# Never add --remove-orphans to a command in this folder: to this file
+# every other service is an orphan, and the flag would remove them all.
+#
+# ../split-compose.py regenerates this file from the single-file stack and
+# overwrites anything edited here.
+name: mediastack
+
+# Bounded container logs for every service. Without this the json-file driver
+# keeps one unbounded file per container under /var/lib/docker.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+networks:
+  # Front network: Traefik and everything it routes to.
+  mediastack:
+    name: mediastack
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+      - subnet: ${DOCKER_SUBNET:?err}
+        gateway: ${DOCKER_GATEWAY:?err}
+
+services:
+  chromium:
+    image: lscr.io/linuxserver/chromium:latest@sha256:669d4cd25ce58f2b06be2fb6db9b2443d338e34f753ef7280b520bd6139727be
+    container_name: chromium
+    logging: *default-logging
+    restart: unless-stopped
+    shm_size: 1gb
+    volumes:
+    - ${FOLDER_FOR_DATA:?err}/chromium:/config
+    environment:
+    - PUID=${PUID:?err}
+    - PGID=${PGID:?err}
+    - TZ=${TIMEZONE:?err}
+    - TITLE=MediaStack Chromium
+    - CUSTOM_PORT=${WEBUI_PORT_CHROMIUM:?err}
+    - CHROME_CLI=${CHROMIUM_START_PAGE:?err}
+    ports:
+    - 127.0.0.1:${WEBUI_PORT_CHROMIUM:?err}:${WEBUI_PORT_CHROMIUM:?err}
+    networks:
+    - mediastack
+    labels:
+    - homepage.group=Remote Access
+    - homepage.name=Chromium
+    - homepage.icon=chromium.png
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:3650
+    - homepage.description=Cloud browser
+    - homepage.server=my-docker
+    - traefik.enable=true
+    - traefik.http.routers.chromium.service=chromium
+    - traefik.http.routers.chromium.rule=Host(`chromium.${CLOUDFLARE_DNS_ZONE:?err}`)
+    - traefik.http.routers.chromium.entrypoints=secureweb
+    - traefik.http.routers.chromium.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
+    - traefik.http.services.chromium.loadbalancer.server.scheme=http
+    - traefik.http.services.chromium.loadbalancer.server.port=${WEBUI_PORT_CHROMIUM:?err}

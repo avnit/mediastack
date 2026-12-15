@@ -1,0 +1,55 @@
+# bazarr - one service of the MediaStack, split out of
+# ../../full-download-vpn/docker-compose.yaml by ../split-compose.py.
+#
+# ../master-deploy.sh brings the folders up in dependency order.
+# "docker compose up -d" in this folder also works once what this service
+# needs is running: gluetun (healthy)
+#
+# Every folder uses the same compose project as the single-file stack
+# (COMPOSE_PROJECT_NAME in .env, otherwise the name below). Containers,
+# networks and the database volume are therefore the same ones, not copies.
+# Never add --remove-orphans to a command in this folder: to this file
+# every other service is an orphan, and the flag would remove them all.
+#
+# ../split-compose.py regenerates this file from the single-file stack and
+# overwrites anything edited here.
+name: mediastack
+
+# Bounded container logs for every service. Without this the json-file driver
+# keeps one unbounded file per container under /var/lib/docker.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  bazarr:
+    image: lscr.io/linuxserver/bazarr:v1.6.3-ls377@sha256:eadd15749fabef3d6a8e4c65488bf71ee4df82e16c8bc7a030abedb0078d3fdb
+    container_name: bazarr
+    logging: *default-logging
+    restart: unless-stopped
+    # Needs gluetun (healthy). depends_on cannot point into another
+    # compose file, so ../master-deploy.sh starts and waits for it instead.
+    volumes:
+    - ${FOLDER_FOR_MEDIA:?err}:/data
+    - ${FOLDER_FOR_DATA:?err}/bazarr:/config
+    environment:
+    - PUID=${PUID:?err}
+    - PGID=${PGID:?err}
+    - TZ=${TIMEZONE:?err}
+    - TP_THEME=${TP_THEME:?err}
+    network_mode: container:gluetun  # service:gluetun in the single-file stack
+    labels:
+    - homepage.group=Arr Apps
+    - homepage.name=Bazarr
+    - homepage.icon=bazarr.png
+    - homepage.href=http://${LOCAL_DOCKER_IP:?err}:6767
+    - homepage.description=Subtitle manager
+    - homepage.server=my-docker
+    - traefik.enable=true
+    - traefik.http.routers.bazarr.service=bazarr
+    - traefik.http.routers.bazarr.rule=Host(`bazarr.${CLOUDFLARE_DNS_ZONE:?err}`)
+    - traefik.http.routers.bazarr.entrypoints=secureweb
+    - traefik.http.routers.bazarr.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
+    - traefik.http.services.bazarr.loadbalancer.server.url=http://gluetun:6767
