@@ -241,6 +241,20 @@ def _():
             fail(f"{f}: {exc}")
 
 
+@check("every seperate-services folder renders from .env.template")
+def _():
+    split = os.path.join(ROOT, "seperate-services")
+    if not os.path.isdir(split):
+        return
+    for name in sorted(os.listdir(split)):
+        folder = os.path.join(split, name)
+        if not os.path.isfile(os.path.join(folder, "docker-compose.yaml")):
+            continue
+        res = run("docker", "compose", "--env-file", env_file, "config", "-q", cwd=folder)
+        if res.returncode != 0:
+            fail(f"seperate-services/{name}: " + res.stderr.strip()[-500:])
+
+
 @check("no broken submodule pointers")
 def _():
     res = run("git", "ls-files", "-s", cwd=ROOT)
