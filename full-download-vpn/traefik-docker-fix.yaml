@@ -82,12 +82,16 @@ http:
       priority: 100
       service: mylar@docker
       middlewares: [authentik-forwardauth@file, security-headers@file, traefik-bouncer@file]
+    # The whole host, not only /web/: the web app and the apps that use
+    # ADVERTISE_IP call the API on other paths (/identity, /library, ...), and
+    # https://plex.<zone>/ itself returned 404. Still LAN-only, the same as the
+    # direct port 32400; plex-web-redirect sends / to /web/.
     fix-plex:
-      rule: "Host(`plex.__DNS_ZONE__`) && PathPrefix(`/web/`)"
+      rule: "Host(`plex.__DNS_ZONE__`)"
       entryPoints: [secureweb]
       priority: 100
       service: plex@docker
-      middlewares: [lan-only@file, security-headers@file, traefik-bouncer@file]
+      middlewares: [lan-only@file, plex-web-redirect@file, security-headers@file, traefik-bouncer@file]
     fix-prometheus:
       rule: "Host(`prometheus.__DNS_ZONE__`)"
       entryPoints: [secureweb]
@@ -124,3 +128,12 @@ http:
       priority: 100
       service: sabnzbd@docker
       middlewares: [authentik-forwardauth@file, security-headers@file, traefik-bouncer@file]
+
+  middlewares:
+    # https://plex.<zone>/ -> https://plex.<zone>/web/ (only the bare root).
+    plex-web-redirect:
+      redirectRegex:
+        # fix-plex already matches only plex.<zone>, so any host is fine here.
+        regex: "^https://[^/]+/?$"
+        replacement: "https://plex.__DNS_ZONE__/web/"
+        permanent: false
