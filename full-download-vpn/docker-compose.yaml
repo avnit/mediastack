@@ -82,7 +82,7 @@ services:
     volumes:
     - /var/run/docker.sock:/var/run/docker.sock:ro
   postgresql:
-    image: docker.io/library/postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    image: docker.io/library/postgres:17.12@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
     container_name: postgresql
     logging: *default-logging
     restart: unless-stopped
@@ -110,7 +110,7 @@ services:
     - POSTGRES_USER=${POSTGRESQL_USERNAME:?err}
     - POSTGRES_PASSWORD=${POSTGRESQL_PASSWORD:?err}
   guacamole:
-    image: guacamole/guacamole:latest@sha256:10b3a08085319dd10d99ee61bdf99a030a99beae31ab68c413eda2a2cac85acd
+    image: guacamole/guacamole:latest@sha256:dc9245f09be2dcfb61394efd9b98b9a0cac47d2c5b2dae7d756e221125b9c1d1
     container_name: guacamole
     logging: *default-logging
     restart: unless-stopped
@@ -154,7 +154,7 @@ services:
     - traefik.http.services.guacamole.loadbalancer.server.scheme=http
     - traefik.http.services.guacamole.loadbalancer.server.port=8080
   guacd:
-    image: guacamole/guacd:latest@sha256:27d88a22d7d1555f7fbf2ab192905893b65b1587ea423d9ba47a3edf0188f206
+    image: guacamole/guacd:latest@sha256:afe17417329174e9dcc6c7cb022796c408eb25d8ff17d4e95842082e6fe15ab1
     container_name: guacd
     logging: *default-logging
     restart: unless-stopped
@@ -283,7 +283,7 @@ services:
         condition: service_healthy
         restart: true
   traefik:
-    image: traefik:v3.8.2@sha256:2726607832a1f9475c4b011547ccc27bba3d29bca70841696e46fd3f3cdaf267
+    image: traefik:v3.8.3@sha256:06107e29a84b949f5c194b49407c5d09370ebc7e43d4fb1ae2b4652231cf7fb7
     container_name: traefik
     logging: *default-logging
     restart: unless-stopped
@@ -441,7 +441,7 @@ services:
     - traefik.http.services.grafana.loadbalancer.server.scheme=http
     - traefik.http.services.grafana.loadbalancer.server.port=3000
   tailscale:
-    image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     hostname: tailscale
     container_name: tailscale
     logging: *default-logging
@@ -585,7 +585,7 @@ services:
     - traefik.http.routers.bazarr.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
     - traefik.http.services.bazarr.loadbalancer.server.url=http://gluetun:6767
   chromium:
-    image: lscr.io/linuxserver/chromium:latest@sha256:669d4cd25ce58f2b06be2fb6db9b2443d338e34f753ef7280b520bd6139727be
+    image: lscr.io/linuxserver/chromium:latest@sha256:0f71604e7104b8395c344dddbc7b2720f0e0a5f497a737f6f16e75cf55c3e913
     container_name: chromium
     logging: *default-logging
     restart: unless-stopped
@@ -807,7 +807,7 @@ services:
     - traefik.http.services.homarr.loadbalancer.server.scheme=http
     - traefik.http.services.homarr.loadbalancer.server.port=7575
   jellyfin:
-    image: lscr.io/linuxserver/jellyfin:12.4ubu2604-ls63@sha256:649412fe26b130d0c1bb534d815f411f9cbf220f4fb4bb1d70b18d1c2a48f760
+    image: lscr.io/linuxserver/jellyfin:12.4ubu2604-ls64@sha256:56ebae1f05cf14eee21da9321bc7e00f68c3522ac47091adb38b6104182710b9
     container_name: jellyfin
     logging: *default-logging
     restart: unless-stopped
@@ -862,7 +862,7 @@ services:
     # :latest, so there is no earlier tag to pin around it.
     # LinuxServer's image is actively built, matches the PUID/PGID/UMASK
     # convention used across this stack, and provides Calibre as a docker-mod.
-    image: lscr.io/linuxserver/lazylibrarian:a0144759-ls420@sha256:11732d72ca88945bb80e8974efa994e216c090fd9f38580975bfea301b04cd5d
+    image: lscr.io/linuxserver/lazylibrarian:1683fd81-ls421@sha256:8c62f1a027685775c266c4e5790d8849554f5875de41f41893612da89848b40e
     container_name: lazylibrarian
     logging: *default-logging
     restart: unless-stopped
@@ -895,7 +895,7 @@ services:
     - traefik.http.routers.lazylibrarian.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
     - traefik.http.services.lazylibrarian.loadbalancer.server.url=http://gluetun:5299
   lidarr:
-    image: lscr.io/linuxserver/lidarr:3.1.6.5079-ls52@sha256:d5d36bde027db0f0a220998405133b91f2e0bb72126a581677457c05a251d6e4
+    image: lscr.io/linuxserver/lidarr:3.1.6.5079-ls53@sha256:840da67c4cb3994238e3d05002851a0ff8f311eb0a37e622720b1e909ee987c9
     container_name: lidarr
     logging: *default-logging
     restart: unless-stopped
@@ -926,7 +926,7 @@ services:
     - traefik.http.routers.lidarr.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
     - traefik.http.services.lidarr.loadbalancer.server.url=http://gluetun:8686
   mylar:
-    image: lscr.io/linuxserver/mylar3:v0.11.0-ls284@sha256:2aecfd36a677b596ff2ab41ffc508ee344ef04689828f1a385fcf2f9efe5ed71
+    image: lscr.io/linuxserver/mylar3:v0.11.0-ls285@sha256:7f62d9e2a1a37a8e4ce7ff4aee77f029cf9a753e239e5a7a69f6fd1dd77856b1
     container_name: mylar
     logging: *default-logging
     restart: unless-stopped
@@ -957,7 +957,7 @@ services:
     - traefik.http.routers.mylar.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
     - traefik.http.services.mylar.loadbalancer.server.url=http://gluetun:8090
   plex:
-    image: lscr.io/linuxserver/plex:version-1.43.6.11212-fa660d0cd@sha256:45555824a9d1559dea24d68a41fa2feed4dfccd584a87314530add33585451ea
+    image: lscr.io/linuxserver/plex:version-1.43.6.11212-fa660d0cd@sha256:cccb24c602dffb1b157d6170827bfde7947823e9dffcb4e3a13736edc373c8a8
     container_name: plex
     logging: *default-logging
     restart: unless-stopped
@@ -998,7 +998,7 @@ services:
     - traefik.http.routers.plex.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
     - traefik.http.services.plex.loadbalancer.server.url=http://plex:32400
   portainer:
-    image: portainer/portainer-ce:2.45.5@sha256:5511b5ce4f5d40edc4cacb639e1e901cb13483caebbe921fd8b2818bfe556d6a
+    image: portainer/portainer-ce:2.45.6@sha256:5f54937b7cd8db38d917f529153ad77bdd79752fc6beef9b34b45c6ef305ab9f
     container_name: portainer
     logging: *default-logging
     restart: always
@@ -1025,7 +1025,7 @@ services:
     - traefik.http.services.portainer.loadbalancer.server.scheme=http
     - traefik.http.services.portainer.loadbalancer.server.port=9000
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:3.1.0.5799-ls172@sha256:425932f2e287921add8ce5378730de5120e4375f697006d948f1cd6abc209f67
+    image: lscr.io/linuxserver/prowlarr:3.1.0.5799-ls173@sha256:1aa1afd6c10534389d0659d61108d9a5a983dff0e7e03e39c93b53a64c2df0e0
     container_name: prowlarr
     logging: *default-logging
     restart: unless-stopped
@@ -1158,7 +1158,7 @@ services:
     - traefik.http.routers.readarr.middlewares=authentik-forwardauth@file,security-headers@file,traefik-bouncer@file
     - traefik.http.services.readarr.loadbalancer.server.url=http://gluetun:8787
   sabnzbd:
-    image: lscr.io/linuxserver/sabnzbd:5.2.0-ls287@sha256:cdbf9cd78f076f619610afe6b426c8a56951d5f7d1a91a74aad9c4330ec9ac77
+    image: lscr.io/linuxserver/sabnzbd:5.2.0-ls288@sha256:21977cca8cc4a4ff31b0c0ae1469bc31d2c3b4265f9a9ad74186e40c8efde850
     container_name: sabnzbd
     logging: *default-logging
     restart: unless-stopped
@@ -1262,7 +1262,7 @@ services:
     # socket-proxy) and the homepage.* labels already on every service, so
     # service metadata lives in one place. stdlib-only Python, so the stock
     # image needs no extra packages.
-    image: python:3.13.18-alpine3.25@sha256:b47659d21a60135f52f162f9a9234784dcef99bdbaf6cd57c8486bfd0eddb29d
+    image: python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
     container_name: statuspage
     logging: *default-logging
     restart: unless-stopped
@@ -1322,7 +1322,7 @@ services:
     # Has its own accounts (first sign-up becomes admin). LAN route is lan-openwebui
     # in traefik-internal.yaml (lan-and-docker); the tunnel route for
     # openwebui.<zone> is gated by cloudflare Access and points at .17:8087.
-    image: ghcr.io/open-webui/open-webui:main@sha256:e395a16445712837b23b3ac3a23b9c02040a06b0db9fb6a5b95e68893ee5ee6c
+    image: ghcr.io/open-webui/open-webui:main@sha256:f9984c5ea8605e8035323c50342928f0ce2638c248484e4c483fb4946f0a90d9
     container_name: open-webui
     logging: *default-logging
     restart: unless-stopped
@@ -1379,7 +1379,7 @@ services:
     - homepage.server=my-docker
 
   tdarr:
-    image: ghcr.io/haveagitgat/tdarr:3.13.00@sha256:2a77b7a641e1d9b10e59d51b6cd3d118529f821328be4cefeb08b496704e19fc
+    image: ghcr.io/haveagitgat/tdarr:3.14.00@sha256:ed671e45a30d3d28ea0d29358953db17a61c7174990202015ee84f68dcbcdc34
     container_name: tdarr
     logging: *default-logging
     restart: unless-stopped
@@ -1418,7 +1418,7 @@ services:
     - homepage.href=http://${LOCAL_DOCKER_IP:?err}:${WEBUI_PORT_TDARR:?err}
     - homepage.description=Transcoding Automation
   tdarr-node:
-    image: ghcr.io/haveagitgat/tdarr_node:3.13.00@sha256:7d0c749d6e96ae11038c2e01b0f8b5816404038501a57a7be963f48f37a17a63
+    image: ghcr.io/haveagitgat/tdarr_node:3.14.00@sha256:4487beb6578ebbdfdcc28e28320e5c02265af372356384df646a5a721f8f3c4b
     labels:
     - homepage.group=Media
     - homepage.name=Tdarr Node
